@@ -42,6 +42,15 @@ summary = run_step_jump_validation(1:5, 6.0);
 runtests('matlab_ws/tests/test_step_jump_scenario.m')
 ```
 
+## Stage 1 追加成果物
+
+- `plant/tachikomaSkeletonParams.m`: 骨格寸法・剛体質量/慣性・関節範囲・駆動輪構成の正本
+- `simulink/defineTachikomaBuses.m`: 4脚3D/平面脚対で共有する `u/w/y/z` バス定義
+- `plant/actuator/`: GIM8108-8/GIM6010-8 の QDD トルク-速度包絡線、摩擦、一次遅れ、Simulink ライブラリ
+- `plant/contact/`: 単輪落下・段差側壁ベンチ、Spatial Contact Force モデル、接触パラメータ正本
+- `evaluation/normalize_step_jump_result.m`、`compare_model_results.m`、`audit_signal_separation.m`: モデル間回帰比較と信号境界監査
+- `docs/specs/plant-models/tachikoma-frame/skeleton-dimensions-and-mass.md` ほか、Stage 1 根拠資料
+
 ## 構成
 
 | フォルダ | 役割 |
@@ -88,7 +97,7 @@ truth state + evaluation logs -> evaluate_step_jump / plot_step_jump_result
 本実装は、跳躍制御の成立条件を早期に固定するための平面縮約モデルである。
 
 - 前後 2 輪・前後 2 脚対による矢状面モデル
-- フレーム質量 6.2 kg、等效脚質量を含む約 8 kg 級
+- フレーム質量 7.12 kg、外装込み 7.92 kg 級（正本は `tachikomaSkeletonParams.m`）
 - 脚長 0.22〜0.39 m、段差高さ 0.40 m
 - 床・段差上面・段差側壁の接触をばねダンパで近似
 - モータ力応答と力-速度包絡線を等效脚力へ適用
@@ -96,9 +105,9 @@ truth state + evaluation logs -> evaluate_step_jump / plot_step_jump_result
 
 ## 次の拡張
 
-1. 同じ信号境界を保ったまま、平面縮約プラントを Simscape Multibody による 4 脚 3D モデルへ置き換える。
+1. Stage 1 で定義した骨格・バス・接触・アクチュエータ正本を使って、平面縮約プラントを Simscape Multibody モデルへ置き換える。
 2. 4 脚独立の接触と脚軌道へ拡張し、横倒し・ねじれ・片脚打滑を評価する。
-3. QDD アクチュエータのトルク-速度曲線と膝並列駆動を関節空間で再現する。
+3. QDD アクチュエータを関節空間プラントへ組み込み、48 V 電源電流と熱制限を追加する。
 4. 段差高さ・初速・摩擦係数・質量を変えた Monte Carlo 検証へ拡張する。
 5. 実機相当のセンサレート・遅延・量子化を入れて推定器を再調整する。
 6. Interpreted MATLAB Function ベースの MIL ブロックを、コード生成可能な Simulink ブロックへ段階的に置き換える。

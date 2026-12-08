@@ -2,6 +2,19 @@ function evaluation = evaluate_step_jump(result)
 %EVALUATE_STEP_JUMP Evaluate the step-jump scenario using truth-only metrics.
 %   This function is evaluation-only and is never called by the controller.
 
+if isfield(result, 'commonSignalVersion')
+    % Adapt the common regression schema to the planar evaluator fields.
+    adapted = struct();
+    adapted.params = result.params;
+    adapted.controllerParams = result.controllerParams;
+    adapted.time = result.time;
+    adapted.truth = struct('state', result.truth.state, 'mode', result.mode, ...
+        'normalForce', result.contact.normalForce, 'wallForce', result.contact.wallForce, ...
+        'legPower', result.truth.legPower);
+    adapted.estimated = struct('state', result.estimated.state);
+    result = adapted;
+end
+
 p = result.params;
 cp = result.controllerParams;
 t = result.time;

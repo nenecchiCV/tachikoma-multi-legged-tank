@@ -5,19 +5,22 @@ function p = tachikomaFrameParams()
 
 p.g = 9.81;
 
-% Mass properties. The 8.0 kg budget in docs/plan/03 includes about 0.8 kg
-% of non-structural exterior shell. This frame-only model uses 7.2 kg.
-p.mBody = 6.6;          % kg, frame, hip actuators, battery, electronics
-p.mFootPair = 0.3;      % kg per effective front/rear leg pair
-p.inertiaPitch = 0.11;  % kg m^2, pitch inertia about body CoM
+% Mass and geometry are derived from the skeleton source of truth. The
+% frame-only mass excludes the 0.80 kg non-structural exterior shell.
+skeleton = tachikomaSkeletonParams();
+p.skeleton = skeleton;
+p.mBody = skeleton.planar.mBody;            % kg, planar effective body mass
+p.mFootPair = skeleton.planar.mFootPair;    % kg per effective front/rear leg pair
+p.inertiaPitch = skeleton.planar.inertiaPitch; % kg m^2 about body CoM
 
 % Geometry (sagittal plane).
-p.hipX = 0.18;          % m, front/rear hip offset from body CoM
-p.hipZ = 0.0;           % m, hip height relative to body CoM
-p.legMin = 0.22;        % m, minimum hip-to-wheel contact length
-p.legNom = 0.31;        % m, nominal rolling leg length
-p.legMax = 0.39;        % m, maximum hip-to-wheel contact length
-p.footRadius = 0.03;    % m, used only for riser collision clearance
+p.hipX = skeleton.planar.hipX;       % m, front/rear hip offset from body CoM
+p.hipZ = skeleton.planar.hipZ;       % m, hip height relative to body CoM
+p.legMin = skeleton.planar.legMin;   % m, minimum hip-to-wheel contact length
+p.legNom = skeleton.planar.legNom;   % m, nominal rolling leg length
+p.legMax = skeleton.planar.legMax;   % m, maximum hip-to-wheel contact length
+p.footRadius = skeleton.planar.footRadius; % m, wheel radius/riser clearance
+p.wheelDriveMask = skeleton.wheels.drivenMask; % all/rear switchable drive wheels
 
 % Ground and contact.
 p.groundK = 18000;      % N/m per effective leg pair
