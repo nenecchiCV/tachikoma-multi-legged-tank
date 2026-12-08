@@ -8,7 +8,8 @@ classdef contactBenchModelTest < matlab.unittest.TestCase
     end
     methods (Test)
         function testBenchesBuildCompileAndRun(testCase)
-            paths = build_contact_benches();
+            tmp = testCase.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture);
+            paths = build_contact_benches(tmp.Folder);
             testCase.verifyEqual(numel(paths), 2);
             for k = 1:numel(paths)
                 testCase.verifyTrue(isfile(paths(k)));
@@ -17,6 +18,7 @@ classdef contactBenchModelTest < matlab.unittest.TestCase
                 set_param(modelName, 'SimulationCommand', 'update');
                 simOut = sim(modelName, 'StopTime', '0.05');
                 testCase.verifyClass(simOut, 'Simulink.SimulationOutput');
+                close_system(modelName, 0);
             end
         end
     end

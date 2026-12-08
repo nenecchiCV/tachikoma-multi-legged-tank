@@ -31,6 +31,22 @@ classdef qddActuatorTest < matlab.unittest.TestCase
             testCase.verifyEqual(qmap.forcePerMotorTorque, forcePerTorque, RelTol=1e-12);
             testCase.verifyEqual(88 / forcePerTorque, 14.7, RelTol=0.03);
         end
+        function testSaturationFlag(testCase)
+            p = qddActuatorParams('GIM8108-8');
+            [~, inside] = qddActuatorStep(0, 1.0, 0, 5e-4, p);
+            [~, outside] = qddActuatorStep(0, 100.0, 0, 5e-4, p);
+            testCase.verifyFalse(inside.saturated);
+            testCase.verifyTrue(outside.saturated);
+            testCase.verifyEqual(outside.tauCmdLimited, outside.tauLimit, AbsTol=1e-12);
+        end
+        function testLegMassEquivalentKeepsQuarterMass(testCase)
+            ideal = estimateJumpHeightEnvelope('GIM8108-8', false);
+            withLegs = estimateJumpHeightEnvelope('GIM8108-8', true);
+            % Leg segments are part of the quarter mass; stance push-off moves
+            % them slower than the body, so the equivalent mass is lower.
+            testCase.verifyLessThan(withLegs.massPerLeg, ideal.massPerLeg);
+            testCase.verifyGreaterThan(withLegs.massPerLeg, ideal.massPerLeg - 0.28);
+        end
         function testJumpEnvelopeEstimate(testCase)
             a4 = estimateJumpHeightEnvelope('GIM8108-8', false);
             a2 = estimateJumpHeightEnvelope('GIM6010-8', false);

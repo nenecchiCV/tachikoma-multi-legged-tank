@@ -16,7 +16,7 @@
 
 ## 許容誤差
 
-`step_jump_regression_tolerances.m` に集約する。
+`step_jump_regression_tolerances.m` に集約する。`compare_model_results.m` は先頭の結果を基準として各指標を許容誤差と照合し、`checks` 表と総合判定 `passed` を返す。`stage1RegressionTest` は script/Simulink 比較で `passed` を確認する。
 
 | 項目 | 初期許容誤差 | 理由 |
 |---|---:|---|

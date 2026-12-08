@@ -27,6 +27,8 @@ classdef stage1RegressionTest < matlab.unittest.TestCase
             comparison = compare_model_results({scriptResult, simulinkResult}, ...
                 ["script", "simulink"], "");
             testCase.verifyLessThanOrEqual(max(comparison.deltas{strcmp(comparison.deltas.signal,'bodyPositionXZ'), 'maxAbsDelta'}), 5e-3);
+            testCase.verifyTrue(comparison.passed, ...
+                formattedDisplayText(comparison.checks(~comparison.checks.withinTolerance, :)));
             testCase.verifyTrue(scriptResult.evaluation.success);
             testCase.verifyTrue(simulinkResult.evaluation.success);
         end

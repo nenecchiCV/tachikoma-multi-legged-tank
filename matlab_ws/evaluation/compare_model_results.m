@@ -56,6 +56,29 @@ else
     deltas = cell2table(deltaRows, 'VariableNames', {'model','signal','maxAbsDelta','rmseDelta'});
 end
 
+% Apply the metric tolerances against the first (reference) entry.
+checkRows = {};
+for k = 2:n
+    r = metrics(1, :);
+    c = metrics(k, :);
+    checkRows(end+1,:) = {common{k}.modelName, 'success', double(c.success), double(r.success), c.success || ~r.success}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'liftoff_s', c.liftoff_s, r.liftoff_s, abs(c.liftoff_s - r.liftoff_s) <= tol.eventTimeAbs}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'landing_s', c.landing_s, r.landing_s, abs(c.landing_s - r.landing_s) <= tol.eventTimeAbs}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'finish_s', c.finish_s, r.finish_s, abs(c.finish_s - r.finish_s) <= tol.eventTimeAbs}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'maxBodyZ_m', c.maxBodyZ_m, r.maxBodyZ_m, abs(c.maxBodyZ_m - r.maxBodyZ_m) <= tol.maxBodyHeightRel * abs(r.maxBodyZ_m)}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'clearance_m', c.clearance_m, r.clearance_m, c.clearance_m >= r.clearance_m - tol.clearanceMarginAbs}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'wallPeak_N', c.wallPeak_N, r.wallPeak_N, abs(c.wallPeak_N - r.wallPeak_N) <= tol.wallPeakAbs}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'peakPairPower_W', c.peakPairPower_W, r.peakPairPower_W, abs(c.peakPairPower_W - r.peakPairPower_W) <= tol.peakPowerRel * abs(r.peakPairPower_W)}; %#ok<AGROW>
+    checkRows(end+1,:) = {common{k}.modelName, 'rmseZ_m', c.rmseZ_m, r.rmseZ_m, abs(c.rmseZ_m - r.rmseZ_m) <= tol.rmseZAbs}; %#ok<AGROW>
+end
+if isempty(checkRows)
+    checks = table();
+    passed = true;
+else
+    checks = cell2table(checkRows, 'VariableNames', {'model','metric','value','reference','withinTolerance'});
+    passed = all(checks.withinTolerance);
+end
+
 fig = figure('Visible', 'off', 'Color', 'w');
 tiledlayout(fig, 2, 1);
 nexttile; hold on; grid on;
@@ -71,6 +94,7 @@ end
 xlabel('time (s)'); ylabel('foot z (m)'); legend('Location', 'best');
 
 comparison = struct('metrics', metrics, 'deltas', deltas, 'tolerances', tol, ...
+    'checks', checks, 'passed', passed, ...
     'common', {common}, 'evaluations', {ev}, 'figure', fig);
 if strlength(outputDir) > 0
     if ~isfolder(outputDir), mkdir(outputDir); end

@@ -8,5 +8,5 @@ loss = p.coulombFriction * tanh(omega / 0.02) + p.viscousFriction * omega;
 tauOutput = tauStateNext - loss;
 info = struct('tauCmdLimited', tauCmdLimited, 'tauLimit', tauLimit, ...
     'tauOutput', tauOutput, 'power', tauOutput * omega, ...
-    'saturated', abs(abs(tauCmd) - tauLimit) > 1e-12);
+    'saturated', abs(tauCmd) > tauLimit + 1e-12);
 end

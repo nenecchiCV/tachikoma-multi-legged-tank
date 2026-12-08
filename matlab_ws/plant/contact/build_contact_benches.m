@@ -1,23 +1,27 @@
-function modelPaths = build_contact_benches()
+function modelPaths = build_contact_benches(outputDir)
 %BUILD_CONTACT_BENCHES Configure Spatial Contact Force wheel test benches.
 %   The structural template is derived from the MathWorks sm_contact_ball
 %   example (license copied beside the plant specification). Geometry, mass,
 %   initial targets, contact parameters, and solver settings are Tachikoma
-%   Stage-1 values from tachikomaContactParams.
+%   Stage-1 values from tachikomaContactParams. OUTPUTDIR defaults to
+%   plant/contact.
 
 rootDir = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 contactDir = fullfile(rootDir, 'plant', 'contact');
 addpath(contactDir);
 c = tachikomaContactParams();
+if nargin < 1 || isempty(outputDir)
+    outputDir = contactDir;
+end
 template = fullfile(contactDir, 'tachikoma_contact_bench_template.slx');
 modelPaths = strings(1, 2);
-modelPaths(1) = configureBench(template, contactDir, c, "drop");
-modelPaths(2) = configureBench(template, contactDir, c, "wall");
+modelPaths(1) = configureBench(template, char(outputDir), c, "drop");
+modelPaths(2) = configureBench(template, char(outputDir), c, "wall");
 end
 
-function modelPath = configureBench(template, contactDir, c, kind)
+function modelPath = configureBench(template, outputDir, c, kind)
 modelName = "tachikoma_wheel_" + kind + "_bench";
-modelPath = fullfile(contactDir, char(modelName + ".slx"));
+modelPath = fullfile(outputDir, char(modelName + ".slx"));
 if bdIsLoaded(char(modelName)), close_system(char(modelName), 0); end
 copyfile(template, modelPath, 'f');
 load_system(modelPath);

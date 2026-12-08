@@ -27,12 +27,16 @@ if ~bdIsLoaded(modelName)
     load_system(modelPath);
 end
 truthBlock = [modelName '/x truth delay'];
+truthHandle = getSimulinkBlockHandle(truthBlock);
+if truthHandle < 0
+    violations(end+1) = "truth delay block not found: " + string(truthBlock);
+end
 lines = find_system(modelName, 'FindAll', 'on', 'Type', 'Line');
 allowedDest = {'plant input mux', 'sensor input mux', 'x_truth'};
 for k = 1:numel(lines)
     src = get_param(lines(k), 'SrcBlockHandle');
     dst = get_param(lines(k), 'DstBlockHandle');
-    if src == getSimulinkBlockHandle(truthBlock)
+    if truthHandle > 0 && src == truthHandle
         for d = reshape(dst, 1, [])
             if d > 0
                 dstName = get_param(d, 'Name');
