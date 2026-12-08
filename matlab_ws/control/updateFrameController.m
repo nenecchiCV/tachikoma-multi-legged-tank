@@ -1,0 +1,260 @@
+function [ctrl, u, info] = updateFrameController(ctrl, est, dt, p, cp)
+%UPDATEFRAMECONTROLLER Mode-switching step-jump controller.
+%   The controller receives only the estimator output. No plant truth enters
+%   this function.
+
+ctrl.tMode = ctrl.tMode + dt;
+
+% Mode transitions.
+switch ctrl.mode
+    case cp.modeDrive
+        if est.calibrated && est.stepKnown && est.stepDist < cp.triggerDist && est.vx > 0.6
+            ctrl = enterMode(ctrl, cp.modeCrouch);
+        end
+
+    case cp.modeCrouch
+        crouchReached = est.meanLen < cp.zCrouch + 0.012;
+        if crouchReached || ctrl.tMode > cp.crouchTimeout
+            ctrl = enterMode(ctrl, cp.modeBoost);
+        end
+
+    case cp.modeBoost
+        airborne = ~est.anyContact && est.airTime > 0.015;
+        fullyExtended = est.meanLen > p.legMax - 0.008;
+        if airborne || fullyExtended || ctrl.tMode > cp.boostTimeout
+            ctrl = enterMode(ctrl, cp.modeFlight);
+        end
+
+    case cp.modeFlight
+        if ctrl.tMode > cp.minFlightTime && est.anyContact
+            ctrl = enterMode(ctrl, cp.modeLand);
+            ctrl.zGround = est.stepHeight;
+            ctrl.relXLand = mean(est.relX);
+        end
+
+    case cp.modeLand
+        stable = ctrl.tMode > cp.landSettleTime && est.bothContacts && ...
+            abs(est.vz) < 0.25 && abs(est.theta) < 0.08;
+        if stable
+            ctrl = enterMode(ctrl, cp.modeFinish);
+            ctrl.finishTime = NaN;
+        end
+
+    otherwise
+        % FINISH and FAULT are terminal for this scenario.
+end
+
+% Safety supervisor. A large estimated pitch or height excursion indicates a
+% failed jump; commands are inhibited rather than driving harder.
+if ctrl.mode ~= cp.modeFault && ctrl.mode ~= cp.modeFinish
+    if abs(est.theta) > cp.maxAbsPitch
+        ctrl = enterMode(ctrl, cp.modeFault);
+        ctrl.faultReason = "estimated pitch limit";
+    elseif est.z < 0.10 || est.z > 1.5
+        ctrl = enterMode(ctrl, cp.modeFault);
+        ctrl.faultReason = "estimated height limit";
+    end
+end
+
+% Mode-specific references.
+zNominal = p.legNom;
+thetaRef = 0.0;
+vDes = 0.0;
+zRef = ctrl.zGround + zNominal;
+azMin = cp.azMinDrive;
+azMax = cp.azMaxDrive;
+
+switch ctrl.mode
+    case cp.modeDrive
+        zRef = zNominal;
+        if est.calibrated
+            vDes = cp.vDrive;
+        else
+            vDes = 0.0;
+        end
+
+    case cp.modeCrouch
+        s = min(max(ctrl.tMode / cp.crouchTime, 0), 1);
+        zRef = zNominal + (cp.zCrouch - zNominal) * 0.5 * (1 - cos(pi * s));
+        vDes = cp.vJump;
+        azMin = cp.azMinCrouch;
+        azMax = cp.azMaxCrouch;
+
+    case cp.modeBoost
+        zRef = cp.zCrouch;
+        vDes = cp.vJump;
+        thetaRef = cp.boostPitchTarget;
+
+    case cp.modeFlight
+        zRef = ctrl.zGround + zNominal;
+        vDes = 0.0;
+
+    case cp.modeLand
+        if ctrl.tMode < cp.landAbsorbTime
+            zRef = ctrl.zGround + cp.landAbsorbLen;
+        else
+            s = min((ctrl.tMode - cp.landAbsorbTime) / 0.25, 1);
+            zRef = ctrl.zGround + cp.landAbsorbLen + ...
+                (zNominal - cp.landAbsorbLen) * 0.5 * (1 - cos(pi * s));
+        end
+        vDes = cp.vLand;
+        thetaRef = cp.landPitchTarget;
+        azMin = cp.azMinLand;
+        azMax = cp.azMaxLand;
+
+    case cp.modeFinish
+        zRef = ctrl.zGround + zNominal;
+        vDes = 0.0;
+
+    case cp.modeFault
+        zRef = ctrl.zGround + zNominal;
+        vDes = 0.0;
+end
+
+ctrl.zRef = zRef;
+ctrl.vDes = vDes;
+ctrl.thetaRef = thetaRef;
+
+% Vertical leg-force generation.
+if ctrl.mode == cp.modeFlight
+    [pf, pr, rDes] = flightLegForces(ctrl, est, p, cp);
+else
+    if ctrl.mode == cp.modeBoost
+        [pf, pr] = boostLegForces(est, p, cp);
+    elseif ctrl.mode == cp.modeFault
+        pf = 0.0;
+        pr = 0.0;
+    else
+        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax);
+    end
+    rDes = [NaN; NaN];
+end
+
+% Horizontal foot positioning through leg force.
+if ctrl.mode == cp.modeFlight
+    kpSwing = cp.swingKpFlight;
+    kdSwing = cp.swingKdFlight;
+    % Rise first with the feet nearly below the hips, then swing them
+    % forward for rear-foot clearance. This sequencing avoids pushing the
+    % front wheel into the riser before sufficient height is available.
+    if ctrl.tMode < 0.10
+        relXDes = 0.0;
+    elseif ctrl.tMode < 0.26
+        s = (ctrl.tMode - 0.10) / 0.16;
+        relXDes = cp.flightFootForward * 0.5 * (1 - cos(pi * s));
+    else
+        relXDes = cp.flightFootForward;
+    end
+elseif ctrl.mode == cp.modeLand
+    kpSwing = cp.swingKpStance;
+    kdSwing = cp.swingKdStance;
+    % Preserve the forward foot position achieved in flight, then blend it
+    % back to the nominal hip-centered position. A step change here slides
+    % the rear wheel backward off the step edge.
+    s = min(ctrl.tMode / 0.55, 1);
+    relXDes = ctrl.relXLand * 0.5 * (1 + cos(pi * s));
+else
+    kpSwing = cp.swingKpStance;
+    kdSwing = cp.swingKdStance;
+    relXDes = 0.0;
+end
+
+tf = kpSwing * (relXDes - est.relX(1)) - kdSwing * est.relVX(1);
+tr = kpSwing * (relXDes - est.relX(2)) - kdSwing * est.relVX(2);
+
+if ctrl.mode == cp.modeFault
+    tf = 0.0;
+    tr = 0.0;
+end
+
+% Wheel traction speed control, distributed to contacting wheel pairs.
+fwTotal = cp.wheelKp * (vDes - est.vx);
+fwTotal = min(max(fwTotal, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
+if ctrl.mode == cp.modeFlight || ctrl.mode == cp.modeFault
+    fwTotal = 0.0;
+end
+
+contactWeights = double(est.contact(:));
+if sum(contactWeights) < 0.5
+    contactWeights = [0.5; 0.5];
+else
+    contactWeights = contactWeights / sum(contactWeights);
+end
+fwf = fwTotal * contactWeights(1);
+fwr = fwTotal * contactWeights(2);
+
+u = [pf; pr; tf; tr; fwf; fwr];
+
+info = struct();
+info.mode = ctrl.mode;
+info.zRef = zRef;
+info.vDes = vDes;
+info.thetaRef = thetaRef;
+info.fwTotal = fwTotal;
+info.rDes = rDes;
+info.faultReason = ctrl.faultReason;
+end
+
+function ctrl = enterMode(ctrl, mode)
+ctrl.mode = mode;
+ctrl.tMode = 0.0;
+end
+
+function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax)
+azDes = cp.heightKp * (zRef - est.z) - cp.heightKd * est.vz;
+azDes = min(max(azDes, azMin), azMax);
+forceTotal = p.mBody * (p.g + azDes);
+
+pitchMoment = cp.pitchKp * (thetaRef - est.theta) - cp.pitchKd * est.omega;
+forceBias = pitchMoment / (2 * p.hipX);
+
+if est.bothContacts
+    pf = 0.5 * forceTotal + forceBias;
+    pr = 0.5 * forceTotal - forceBias;
+elseif est.contact(1)
+    pf = forceTotal;
+    pr = 0.0;
+elseif est.contact(2)
+    pf = 0.0;
+    pr = forceTotal;
+else
+    pf = 0.5 * forceTotal;
+    pr = 0.5 * forceTotal;
+end
+
+pf = max(0, pf);
+pr = max(0, pr);
+end
+
+function [pf, pr] = boostLegForces(est, p, cp)
+azCommand = cp.boostKv * (cp.vLiftTarget - est.vz);
+azCommand = min(max(azCommand, cp.boostAzMin), cp.boostAzMax);
+forceTotal = p.mBody * (p.g + azCommand);
+
+pitchMoment = cp.pitchKp * (cp.boostPitchTarget - est.theta) - cp.pitchKd * est.omega;
+forceBias = pitchMoment / (2 * p.hipX);
+pf = max(0, 0.5 * forceTotal + forceBias);
+pr = max(0, 0.5 * forceTotal - forceBias);
+end
+
+function [pf, pr, rDes] = flightLegForces(ctrl, est, p, cp)
+t = ctrl.tMode;
+if t < cp.flightRetractTime
+    lenTarget = cp.flightRetractLen;
+elseif t < cp.flightExtendEndTime
+    s = (t - cp.flightRetractTime) / (cp.flightExtendEndTime - cp.flightRetractTime);
+    lenTarget = cp.flightRetractLen + ...
+        (cp.flightLandLen - cp.flightRetractLen) * 0.5 * (1 - cos(pi * s));
+else
+    lenTarget = cp.flightLandLen;
+end
+rDes = [lenTarget; lenTarget];
+
+pf = cp.lenKpFlight * (lenTarget - est.len(1)) - cp.lenKdFlight * est.lenRate(1);
+pr = cp.lenKpFlight * (lenTarget - est.len(2)) - cp.lenKdFlight * est.lenRate(2);
+
+% Keep the explicit dependency on parameters visible and bounded in units of
+% leg-pair force. The plant applies the final actuator envelope.
+pf = min(max(pf, -p.legForceNegativeMax), 0.6 * p.legForceStaticMax);
+pr = min(max(pr, -p.legForceNegativeMax), 0.6 * p.legForceStaticMax);
+end

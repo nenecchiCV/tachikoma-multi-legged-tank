@@ -9,6 +9,7 @@ Thumbs.db
 *.slxc
 slprj/
 *.autosave
+matlab_ws/results/
 
 # Python
 __pycache__/
