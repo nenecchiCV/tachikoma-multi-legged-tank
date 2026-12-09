@@ -24,6 +24,7 @@ cp.triggerDist = 0.70;       % m, measured forward of the body-mounted sensor
 cp.wheelKp = 18.0;           % N per (m/s), total traction gain
 cp.wheelForceTotalMax = 44;  % N
 cp.wheelPitchMomentFF = 0.0; % fraction of z*fwTotal feedforwarded to stance bias
+cp.wheelPitchFFMax = 0.0;    % N m, cap on the traction-moment feedforward
 
 % Stance height and pitch control.
 cp.zCrouch = 0.224;          % m body height target at deepest crouch
@@ -75,7 +76,24 @@ cp.maxAbsPitch = 0.65;       % rad
 cp.maxAbsHeightError = 0.35; % m
 
 if nargin >= 1 && strcmpi(variant, 'multibody')
+    % The wheel motors (GIM6010-8, 420 rpm on r=0.03 m wheels) cap the real
+    % surface speed near 1.3 m/s, so cruise and takeoff targets are lowered
+    % and the step trigger is tightened to shorten the required flight range.
     cp.wheelPitchMomentFF = 0.6;
+    cp.wheelPitchFFMax = 5.0;
     cp.pitchKd = 3.0;
+    cp.vDrive = 1.15;
+    cp.vJump = 1.10;
+    cp.triggerDist = 0.42;
+    % Stronger extension and a higher liftoff target to keep the feet above
+    % the 0.45 m clearance line across the flight window.
+    cp.vLiftTarget = 3.8;
+    cp.boostAzMax = 55.0;
+    cp.azMaxCrouch = 30.0;
+    % The wheel actuator model's internal friction (coulomb + viscous) eats
+    % most of the small wheel torque command, so the commanded force headroom
+    % and gain are raised to reach ~1 m/s body speed.
+    cp.wheelForceTotalMax = 80;
+    cp.wheelKp = 40.0;
 end
 end

@@ -212,9 +212,13 @@ azDes = min(max(azDes, azMin), azMax);
 forceTotal = p.mBody * (p.g + azDes);
 
 % Feedforward the traction pitch moment (force at ground level, arm = body
-% height): the leg-force split must bias load forward to absorb it.
-pitchMoment = cp.pitchKp * (thetaRef - est.theta) - cp.pitchKd * est.omega ...
-    - cp.wheelPitchMomentFF * est.z * fwTotal;
+% height): the leg-force split must bias load forward to absorb it. The
+% commanded force overestimates real traction once the wheel motors saturate
+% or slip, so the feedforward term is clamped to the physical scale of the
+% achievable traction moment.
+ffMoment = cp.wheelPitchMomentFF * est.z * fwTotal;
+ffMoment = min(max(ffMoment, -cp.wheelPitchFFMax), cp.wheelPitchFFMax);
+pitchMoment = cp.pitchKp * (thetaRef - est.theta) - cp.pitchKd * est.omega - ffMoment;
 forceBias = pitchMoment / (2 * p.hipX);
 
 if est.bothContacts
@@ -240,8 +244,9 @@ azCommand = cp.boostKv * (cp.vLiftTarget - est.vz);
 azCommand = min(max(azCommand, cp.boostAzMin), cp.boostAzMax);
 forceTotal = p.mBody * (p.g + azCommand);
 
-pitchMoment = cp.pitchKp * (cp.boostPitchTarget - est.theta) - cp.pitchKd * est.omega ...
-    - cp.wheelPitchMomentFF * est.z * fwTotal;
+ffMoment = cp.wheelPitchMomentFF * est.z * fwTotal;
+ffMoment = min(max(ffMoment, -cp.wheelPitchFFMax), cp.wheelPitchFFMax);
+pitchMoment = cp.pitchKp * (cp.boostPitchTarget - est.theta) - cp.pitchKd * est.omega - ffMoment;
 forceBias = pitchMoment / (2 * p.hipX);
 pf = max(0, 0.5 * forceTotal + forceBias);
 pr = max(0, 0.5 * forceTotal - forceBias);
