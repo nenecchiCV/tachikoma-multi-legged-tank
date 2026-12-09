@@ -24,6 +24,7 @@
 | [05_appearance_fidelity.md](05_appearance_fidelity.md) | 外観忠実性制約の影響評価。「見た目ほぼタチコマ」制約下での両立条件 |
 | [06_review.md](06_review.md) | 01〜05 のレビュー記録。指摘事項と修正内容の一覧 |
 | [07_mil_step_jump_next_steps.md](07_mil_step_jump_next_steps.md) | 段差ジャンプ MIL の結果を起点とした次段階計画。モデル忠実度向上・P0/P1・ロバストネス検証のゲート |
+| [08_stage3_g2_replan.md](08_stage3_g2_replan.md) | Stage 3（G2）の再計画。平面 Multibody 閉ループの詰まり要因と、離陸状態仕様・フェーズ別ベンチによる作業分解 |
 
 ## 調査結論サマリ
 
