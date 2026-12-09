@@ -55,6 +55,16 @@ rNom = g.legRadialNominal;
 alpha0 = acos(rNom / (2 * g.thighLength));
 bodyY0 = rNom + g.wheelRadius;
 
+% Joint travel limits from the skeleton truth. The hip coordinate is the
+% joint angle itself. The knee coordinate is the thigh-shin relative angle
+% |qrel| = 2*alpha, whose 25--115 deg range reproduces the 0.22--0.39 m
+% equivalent leg stroke. Spring-damper boundaries are sized so that a full
+% doubled pair torque (~44 N m) penetrates under 1 deg.
+jointLimit = struct( ...
+    'stiffness', 5e3, 'damping', 50, 'transition', 0.05, ...
+    'hip', deg2rad(skeleton.joints.hipPitch.limitDeg), ...
+    'knee', deg2rad(skeleton.joints.knee.limitDeg));
+
 % Core multibody utility blocks.
 world = addSmBlock(modelName, ['sm_lib/Frames and' newline 'Transforms/World Frame'], ...
     'World Frame', [30 260 70 290]);
@@ -147,9 +157,9 @@ add_line(modelName, 'pair command average/1', 'pair command demux/1', 'autorouti
 % Build the front and rear effective leg chains.
 legs = struct();
 legs.front = buildLeg(modelName, bodyJoint, world, lowerFloor, upperStep, ...
-    'front', +g.hipX, +sign(g.hipX), alpha0, g, lm, contact, 700);
+    'front', +g.hipX, +sign(g.hipX), alpha0, g, lm, contact, jointLimit, 700);
 legs.rear = buildLeg(modelName, bodyJoint, world, lowerFloor, upperStep, ...
-    'rear', -g.hipX, -sign(g.hipX), alpha0, g, lm, contact, 1050);
+    'rear', -g.hipX, -sign(g.hipX), alpha0, g, lm, contact, jointLimit, 1050);
 
 % Actuators. pair command demux order: frontHip, rearHip, frontKnee,
 % rearKnee, frontWheel, rearWheel.
@@ -214,7 +224,7 @@ connectTorque(modelName, 'rearKnee pair torque', legs.rear.kneeJoint, 'rear knee
 connectTorque(modelName, 'rear wheel physical torque', legs.rear.wheelJoint, 'rear wheel torque ps', [880 1250 920 1275]);
 
 sensorMux = add_block('simulink/Signal Routing/Mux', [modelName '/multibody sensor mux'], ...
-    'Inputs', '49', 'Position', [1110 250 1130 800]);
+    'Inputs', '53', 'Position', [1110 250 1130 800]);
 
 % Body planar joint output order after F: px,vx,py,vy,qz,wz.
 bodyNames = {'body x','body xdot','body y','body ydot','body pitch','body pitch rate'};
@@ -256,6 +266,11 @@ contactBlocks = {legs.front.lowerContact, legs.front.stepContact, legs.rear.lowe
 for k = 1:4
     addPsOut(modelName, contactBlocks{k}, 2, contactNames{k}, 'N', [960 920+35*k 1010 938+35*k]);
     connectMuxLine(modelName, contactNames{k}, 24+k);
+end
+frictionNames = {'front lower friction force','front step friction force','rear lower friction force','rear step friction force'};
+for k = 1:4
+    addPsOut(modelName, contactBlocks{k}, 3, frictionNames{k}, 'N', [1060 920+35*k 1110 938+35*k]);
+    connectMuxLine(modelName, frictionNames{k}, 49+k);
 end
 for k = 1:numel(actNames)
     nm = actNames{k};
@@ -307,7 +322,9 @@ annotationObj = Simulink.Annotation(modelName, sprintf([ ...
     'Planar sagittal Simscape Multibody plant. Simulation x is forward and y is upward. ', ...
     'Front/rear chains are rigidly lumped left/right pairs with doubled mass and torque. ', ...
     'Knee actuator torque uses the ideal absolute-angle coordinate. Physical joint torques are ', ...
-    'hip=tauHip+tauKnee and knee=tauKnee. Step x=%.2f m, height=%.2f m.'], stepX, stepH));
+    'hip=tauHip+tauKnee and knee=tauKnee. Hip and knee joints carry skeleton-range spring-damper ', ...
+    'limits; contact friction forces are sensed for the tangent-force truth. ', ...
+    'Step x=%.2f m, height=%.2f m.'], stepX, stepH));
 annotationObj.Position = [140 145 780 215];
 save_system(modelName, modelPath);
 close_system(modelName, 0);
@@ -318,7 +335,7 @@ save_system(modelName, modelPath);
 fprintf('Planar multibody model written: %s\n', modelPath);
 end
 
-function leg = buildLeg(modelName, bodyJoint, world, lowerFloor, upperStep, prefix, hipX, elbowSign, alpha0, g, lm, contact, yBase)
+function leg = buildLeg(modelName, bodyJoint, world, lowerFloor, upperStep, prefix, hipX, elbowSign, alpha0, g, lm, contact, jointLimit, yBase)
 hipXform = addTransform(modelName, [prefix ' hip anchor'], [310 yBase 370 yBase+45], [hipX, 0, 0]);
 connectPhysical(modelName, bodyJoint, 'RConn', 1, hipXform, 'LConn', 1);
 hipMass = addSmBlock(modelName, 'sm_lib/Body Elements/Inertia', [prefix ' hip cluster pair mass'], [410 yBase 470 yBase+45]);
@@ -328,7 +345,15 @@ connectPhysical(modelName, hipXform, 'RConn', 1, hipMass, 'RConn', 1);
 q1 = elbowSign * alpha0;
 q2 = -elbowSign * alpha0;
 qrel = q2 - q1;
-hipJoint = addRevolute(modelName, [prefix ' hip pitch joint'], [510 yBase 570 yBase+45], q1);
+% The skeleton knee range applies to the internal angle |qrel| = 2*alpha.
+% Front legs fold with negative qrel and rear legs with positive qrel.
+if elbowSign > 0
+    kneeRange = [-jointLimit.knee(2), -jointLimit.knee(1)];
+else
+    kneeRange = jointLimit.knee;
+end
+hipJoint = addRevolute(modelName, [prefix ' hip pitch joint'], [510 yBase 570 yBase+45], q1, ...
+    jointLimit.hip, jointLimit);
 connectPhysical(modelName, hipXform, 'RConn', 1, hipJoint, 'LConn', 1);
 thighCenter = addTransform(modelName, [prefix ' thigh center offset'], [610 yBase 670 yBase+45], [0, -0.5 * g.thighLength, 0]);
 connectPhysical(modelName, hipJoint, 'RConn', 1, thighCenter, 'LConn', 1);
@@ -339,7 +364,8 @@ connectPhysical(modelName, thighCenter, 'RConn', 1, thigh, 'RConn', 1);
 
 kneeAnchor = addTransform(modelName, [prefix ' knee anchor'], [610 yBase+60 670 yBase+105], [0, -g.thighLength, 0]);
 connectPhysical(modelName, hipJoint, 'RConn', 1, kneeAnchor, 'LConn', 1);
-kneeJoint = addRevolute(modelName, [prefix ' knee relative joint'], [710 yBase+60 770 yBase+105], qrel);
+kneeJoint = addRevolute(modelName, [prefix ' knee relative joint'], [710 yBase+60 770 yBase+105], qrel, ...
+    kneeRange, jointLimit);
 connectPhysical(modelName, kneeAnchor, 'RConn', 1, kneeJoint, 'LConn', 1);
 shinCenter = addTransform(modelName, [prefix ' shin center offset'], [810 yBase+60 870 yBase+105], [0, -0.5 * g.shinLength, 0]);
 connectPhysical(modelName, kneeJoint, 'RConn', 1, shinCenter, 'LConn', 1);
@@ -385,11 +411,30 @@ blk = addSmBlock(modelName, ['sm_lib/Frames and' newline 'Transforms/Rigid' newl
 set_param(blk, 'TranslationMethod', 'Cartesian', 'TranslationCartesianOffset', mat2str(offset, 15));
 end
 
-function blk = addRevolute(modelName, name, position, initialAngleRad)
+function blk = addRevolute(modelName, name, position, initialAngleRad, rangeRad, jointLimit)
 blk = addSmBlock(modelName, 'sm_lib/Joints/Revolute Joint', name, position);
 set_param(blk, 'PositionTargetSpecify', 'on', 'PositionTargetValue', num2str(rad2deg(initialAngleRad), 15), ...
     'TorqueActuationMode', 'InputTorque', 'MotionActuationMode', 'ComputedMotion', ...
     'SensePosition', 'on', 'SenseVelocity', 'on');
+if nargin >= 6 && ~isempty(rangeRad)
+    set_param(blk, ...
+        'LowerLimitSpecify', 'on', 'LowerLimitBound', num2str(rangeRad(1), 15), ...
+        'LowerLimitBoundUnits', 'rad', ...
+        'LowerLimitStiffness', num2str(jointLimit.stiffness, 15), ...
+        'LowerLimitStiffnessUnits', 'N*m/rad', ...
+        'LowerLimitDamping', num2str(jointLimit.damping, 15), ...
+        'LowerLimitDampingUnits', 'N*m/(rad/s)', ...
+        'LowerLimitTransitionRegionWidth', num2str(jointLimit.transition, 15), ...
+        'LowerLimitTransitionRegionWidthUnits', 'rad', ...
+        'UpperLimitSpecify', 'on', 'UpperLimitBound', num2str(rangeRad(2), 15), ...
+        'UpperLimitBoundUnits', 'rad', ...
+        'UpperLimitStiffness', num2str(jointLimit.stiffness, 15), ...
+        'UpperLimitStiffnessUnits', 'N*m/rad', ...
+        'UpperLimitDamping', num2str(jointLimit.damping, 15), ...
+        'UpperLimitDampingUnits', 'N*m/(rad/s)', ...
+        'UpperLimitTransitionRegionWidth', num2str(jointLimit.transition, 15), ...
+        'UpperLimitTransitionRegionWidthUnits', 'rad');
+end
 end
 
 function blk = addContact(modelName, name, position, contact, isStep)
@@ -410,7 +455,7 @@ set_param(blk, 'NormalForceType', 'SmoothSpringDamper', ...
     'CoefficientOfDynamicFriction', num2str(contact.muDynamic, 15), ...
     'FrictionalCriticalVelocity', num2str(contact.frictionCriticalVelocity, 15), ...
     'SensingForceTorqueDirection', 'BaseOnFollower', 'SensingForceTorqueResolutionFrame', 'BaseFrame', ...
-    'SenseNormalForce', 'on');
+    'SenseNormalForce', 'on', 'SenseFrictionalForce', 'on');
 end
 
 function act = addActuator(modelName, name, position)

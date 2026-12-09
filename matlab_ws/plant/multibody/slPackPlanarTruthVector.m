@@ -8,6 +8,7 @@ function z = slPackPlanarTruthVector(v)
 x = v(1); xd = v(2); y = v(3); yd = v(4); th = v(5); om = v(6);
 footF = v(17:20); footR = v(21:24);
 cf = reshape(v(25:36), 3, 4); % columns frontLower/frontStep/rearLower/rearStep
+ft = reshape(v(58:69), 3, 4); % frictional forces, same column order
 pairTau = v(37:42); % frontHip rearHip frontKnee rearKnee frontWheel rearWheel
 pairPow = v(43:48);
 lim = max(abs(v(49:54)), 1e-9);
@@ -31,9 +32,12 @@ fnf = 0.5 * (cf(2,1) + cf(2,2));
 fnr = 0.5 * (cf(2,3) + cf(2,4));
 contactNormalForce = [fnf; fnf; fnr; fnr];
 
-% Friction-vector sensing is not exposed in this first planar build. The field
-% is retained explicitly at zero rather than inventing tangential truth.
-contactTangentForce = zeros(4, 3);
+% Tangential loads are the sensed frictional force vectors summed over
+% lower/step geometries and divided back into the two physical wheels
+% represented by each lumped pair. Rows are robot-frame [x yLateral zUp].
+ftf = 0.5 * [ft(1,1) + ft(1,2), ft(3,1) + ft(3,2), ft(2,1) + ft(2,2)];
+ftr = 0.5 * [ft(1,3) + ft(1,4), ft(3,3) + ft(3,4), ft(2,3) + ft(2,4)];
+contactTangentForce = [ftf; ftf; ftr; ftr];
 
 % Step-block normal force vectors. They are vertical after top contact and
 % horizontal during riser contact, so downstream evaluation can distinguish

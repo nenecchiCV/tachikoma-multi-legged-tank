@@ -115,17 +115,39 @@ ctrl.zRef = zRef;
 ctrl.vDes = vDes;
 ctrl.thetaRef = thetaRef;
 
+% Wheel traction speed control, distributed to contacting wheel pairs. It is
+% computed before the leg-force split because traction at ground level adds
+% a nose-up pitch moment of z * fwTotal about the body CoM that the stance
+% distribution must absorb.
+fwTotal = cp.wheelKp * (vDes - est.vx);
+fwTotal = min(max(fwTotal, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
+if ctrl.mode == cp.modeFlight || ctrl.mode == cp.modeFault
+    fwTotal = 0.0;
+end
+
+contactWeights = double(est.contact(:));
+if sum(contactWeights) < 0.5
+    contactWeights = [0.5; 0.5];
+else
+    contactWeights = contactWeights / sum(contactWeights);
+end
+fwf = fwTotal * contactWeights(1);
+fwr = fwTotal * contactWeights(2);
+% Traction only acts on wheels that touch the ground; the pitch-moment
+% feedforward therefore uses the contact-weighted share of fwTotal.
+fwPitch = fwf * double(est.contact(1)) + fwr * double(est.contact(2));
+
 % Vertical leg-force generation.
 if ctrl.mode == cp.modeFlight
     [pf, pr, rDes] = flightLegForces(ctrl, est, p, cp);
 else
     if ctrl.mode == cp.modeBoost
-        [pf, pr] = boostLegForces(est, p, cp);
+        [pf, pr] = boostLegForces(est, p, cp, fwPitch);
     elseif ctrl.mode == cp.modeFault
         pf = 0.0;
         pr = 0.0;
     else
-        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax);
+        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwPitch);
     end
     rDes = [NaN; NaN];
 end
@@ -167,22 +189,6 @@ if ctrl.mode == cp.modeFault
     tr = 0.0;
 end
 
-% Wheel traction speed control, distributed to contacting wheel pairs.
-fwTotal = cp.wheelKp * (vDes - est.vx);
-fwTotal = min(max(fwTotal, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
-if ctrl.mode == cp.modeFlight || ctrl.mode == cp.modeFault
-    fwTotal = 0.0;
-end
-
-contactWeights = double(est.contact(:));
-if sum(contactWeights) < 0.5
-    contactWeights = [0.5; 0.5];
-else
-    contactWeights = contactWeights / sum(contactWeights);
-end
-fwf = fwTotal * contactWeights(1);
-fwr = fwTotal * contactWeights(2);
-
 u = [pf; pr; tf; tr; fwf; fwr];
 
 info = struct();
@@ -200,12 +206,15 @@ ctrl.mode = mode;
 ctrl.tMode = 0.0;
 end
 
-function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax)
+function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwTotal)
 azDes = cp.heightKp * (zRef - est.z) - cp.heightKd * est.vz;
 azDes = min(max(azDes, azMin), azMax);
 forceTotal = p.mBody * (p.g + azDes);
 
-pitchMoment = cp.pitchKp * (thetaRef - est.theta) - cp.pitchKd * est.omega;
+% Feedforward the traction pitch moment (force at ground level, arm = body
+% height): the leg-force split must bias load forward to absorb it.
+pitchMoment = cp.pitchKp * (thetaRef - est.theta) - cp.pitchKd * est.omega ...
+    - cp.wheelPitchMomentFF * est.z * fwTotal;
 forceBias = pitchMoment / (2 * p.hipX);
 
 if est.bothContacts
@@ -226,12 +235,13 @@ pf = max(0, pf);
 pr = max(0, pr);
 end
 
-function [pf, pr] = boostLegForces(est, p, cp)
+function [pf, pr] = boostLegForces(est, p, cp, fwTotal)
 azCommand = cp.boostKv * (cp.vLiftTarget - est.vz);
 azCommand = min(max(azCommand, cp.boostAzMin), cp.boostAzMax);
 forceTotal = p.mBody * (p.g + azCommand);
 
-pitchMoment = cp.pitchKp * (cp.boostPitchTarget - est.theta) - cp.pitchKd * est.omega;
+pitchMoment = cp.pitchKp * (cp.boostPitchTarget - est.theta) - cp.pitchKd * est.omega ...
+    - cp.wheelPitchMomentFF * est.z * fwTotal;
 forceBias = pitchMoment / (2 * p.hipX);
 pf = max(0, 0.5 * forceTotal + forceBias);
 pr = max(0, 0.5 * forceTotal - forceBias);

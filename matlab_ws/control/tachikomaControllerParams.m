@@ -1,5 +1,11 @@
-function cp = tachikomaControllerParams()
+function cp = tachikomaControllerParams(variant)
 %TACHIKOMACONTROLLERPARAMS Tunable parameters for the step-jump controller.
+%   cp = TACHIKOMACONTROLLERPARAMS() returns the nominal gains used by the
+%   reduced-order frame plant (Stage 1 MIL). TACHIKOMACONTROLLERPARAMS(
+%   'multibody') applies the planar-multibody overrides: wheel traction at
+%   ground level generates a real nose-up pitch moment that the reduced-order
+%   model does not capture, so the stance force split gets a contact-weighted
+%   feedforward term and stronger pitch damping.
 
 % Mode enumeration.
 cp.modeDrive = 1;
@@ -17,6 +23,7 @@ cp.vLand = 0.7;              % m/s
 cp.triggerDist = 0.70;       % m, measured forward of the body-mounted sensor
 cp.wheelKp = 18.0;           % N per (m/s), total traction gain
 cp.wheelForceTotalMax = 44;  % N
+cp.wheelPitchMomentFF = 0.0; % fraction of z*fwTotal feedforwarded to stance bias
 
 % Stance height and pitch control.
 cp.zCrouch = 0.224;          % m body height target at deepest crouch
@@ -66,4 +73,9 @@ cp.swingKdFlight = 22.0;
 % Fault thresholds using estimated quantities.
 cp.maxAbsPitch = 0.65;       % rad
 cp.maxAbsHeightError = 0.35; % m
+
+if nargin >= 1 && strcmpi(variant, 'multibody')
+    cp.wheelPitchMomentFF = 0.6;
+    cp.pitchKd = 3.0;
+end
 end

@@ -10,9 +10,9 @@ skeleton = tachikomaSkeletonParams();
 alpha = acos(skeleton.geometry.legRadialNominal / (2 * skeleton.geometry.thighLength));
 pPair = 0.5 * skeleton.massFrame * 9.80665;
 front = legCommandToJointTorque(pPair, 0, 0, [alpha, -alpha], ...
-    skeleton.geometry.thighLength, skeleton.geometry.wheelRadius, 2);
+    skeleton.geometry.thighLength, skeleton.geometry.wheelRadius, 2, 0.0, "world");
 rear = legCommandToJointTorque(pPair, 0, 0, [-alpha, alpha], ...
-    skeleton.geometry.thighLength, skeleton.geometry.wheelRadius, 2);
+    skeleton.geometry.thighLength, skeleton.geometry.wheelRadius, 2, 0.0, "world");
 values = struct();
 values.hipRollTorqueCmd = zeros(1, 4);
 values.hipPitchTorqueCmd = [front.hipPitchTorque(1), front.hipPitchTorque(1), ...
