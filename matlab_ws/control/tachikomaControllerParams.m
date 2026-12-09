@@ -84,12 +84,12 @@ if nargin >= 1 && strcmpi(variant, 'multibody')
     cp.pitchKd = 3.0;
     cp.vDrive = 1.15;
     cp.vJump = 1.10;
-    cp.triggerDist = 0.42;
+    cp.triggerDist = 0.32;
     % Stronger extension and a higher liftoff target to keep the feet above
     % the 0.45 m clearance line across the flight window.
-    cp.vLiftTarget = 3.8;
-    cp.boostAzMax = 55.0;
-    cp.azMaxCrouch = 30.0;
+    cp.vLiftTarget = 3.4;
+    cp.boostAzMax = 48.0;
+    cp.azMaxCrouch = 28.0;
     % The wheel actuator model's internal friction (coulomb + viscous) eats
     % most of the small wheel torque command, so the commanded force headroom
     % and gain are raised to reach ~1 m/s body speed.
