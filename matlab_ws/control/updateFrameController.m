@@ -77,6 +77,7 @@ switch ctrl.mode
         s = min(max(ctrl.tMode / cp.crouchTime, 0), 1);
         zRef = zNominal + (cp.zCrouch - zNominal) * 0.5 * (1 - cos(pi * s));
         vDes = cp.vJump;
+        thetaRef = cp.crouchPitchTarget;
         azMin = cp.azMinCrouch;
         azMax = cp.azMaxCrouch;
 
@@ -121,6 +122,12 @@ ctrl.thetaRef = thetaRef;
 % distribution must absorb.
 fwTotal = cp.wheelKp * (vDes - est.vx);
 fwTotal = min(max(fwTotal, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
+if ctrl.mode == cp.modeBoost
+    % During boost only the rear wheel stays loaded; large traction
+    % commands there convert into a nose-up pitch kick with no stance
+    % authority left to absorb it, so cap the requested force.
+    fwTotal = min(max(fwTotal, -cp.jumpWheelForceMax), cp.jumpWheelForceMax);
+end
 if ctrl.mode == cp.modeFlight || ctrl.mode == cp.modeFault
     fwTotal = 0.0;
 end
@@ -147,7 +154,11 @@ else
         pf = 0.0;
         pr = 0.0;
     else
-        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwPitch);
+        pitchKdUse = cp.pitchKd;
+        if ctrl.mode == cp.modeLand
+            pitchKdUse = cp.landPitchKd;
+        end
+        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwPitch, pitchKdUse);
     end
     rDes = [NaN; NaN];
 end
@@ -175,6 +186,13 @@ elseif ctrl.mode == cp.modeLand
     % the rear wheel backward off the step edge.
     s = min(ctrl.tMode / 0.55, 1);
     relXDes = ctrl.relXLand * 0.5 * (1 + cos(pi * s));
+elseif ctrl.mode == cp.modeCrouch || ctrl.mode == cp.modeBoost
+    kpSwing = cp.swingKpStance;
+    kdSwing = cp.swingKdStance;
+    % Keep the feet behind the hips so the leg axis leans forward: the
+    % boost then throws the body up AND forward instead of up and back,
+    % preserving takeoff speed and removing the nose-up kick.
+    relXDes = cp.jumpFootBack;
 else
     kpSwing = cp.swingKpStance;
     kdSwing = cp.swingKdStance;
@@ -206,7 +224,7 @@ ctrl.mode = mode;
 ctrl.tMode = 0.0;
 end
 
-function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwTotal)
+function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwTotal, pitchKdUse)
 azDes = cp.heightKp * (zRef - est.z) - cp.heightKd * est.vz;
 azDes = min(max(azDes, azMin), azMax);
 forceTotal = p.mBody * (p.g + azDes);
@@ -218,18 +236,25 @@ forceTotal = p.mBody * (p.g + azDes);
 % achievable traction moment.
 ffMoment = cp.wheelPitchMomentFF * est.z * fwTotal;
 ffMoment = min(max(ffMoment, -cp.wheelPitchFFMax), cp.wheelPitchFFMax);
-pitchMoment = cp.pitchKp * (thetaRef - est.theta) - cp.pitchKd * est.omega - ffMoment;
+pitchMoment = cp.pitchKp * (thetaRef - est.theta) - pitchKdUse * est.omega - ffMoment;
 forceBias = pitchMoment / (2 * p.hipX);
 
 if est.bothContacts
     pf = 0.5 * forceTotal + forceBias;
     pr = 0.5 * forceTotal - forceBias;
 elseif est.contact(1)
-    pf = forceTotal;
+    % Front-only support ahead of the CoM turns the entire vertical force
+    % into a nose-up moment; back it off while the nose is already rising
+    % so the rear wheel can touch down and share the load.
+    noseUp = max(0, est.theta - thetaRef);
+    scale = max(0, 1 - cp.singleFrontKp * noseUp - cp.singleFrontKd * max(0, est.omega));
+    pf = forceTotal * scale;
     pr = 0.0;
 elseif est.contact(2)
+    noseDown = max(0, thetaRef - est.theta);
+    scale = max(0, 1 - cp.singleRearKp * noseDown - cp.singleRearKd * max(0, -est.omega));
     pf = 0.0;
-    pr = forceTotal;
+    pr = forceTotal * scale;
 else
     pf = 0.5 * forceTotal;
     pr = 0.5 * forceTotal;
@@ -248,8 +273,14 @@ ffMoment = cp.wheelPitchMomentFF * est.z * fwTotal;
 ffMoment = min(max(ffMoment, -cp.wheelPitchFFMax), cp.wheelPitchFFMax);
 pitchMoment = cp.pitchKp * (cp.boostPitchTarget - est.theta) - cp.pitchKd * est.omega - ffMoment;
 forceBias = pitchMoment / (2 * p.hipX);
-pf = max(0, 0.5 * forceTotal + forceBias);
+% A rear-only push during boost pitches the body nose-up; keep a minimum
+% share on the front leg so the extension stays nearer the CoM, and cap
+% the front/rear imbalance so the late-extension push does not kick the
+% body into a nose-down rotation carried through the flight.
+pf = max(cp.boostMinFrontFrac * forceTotal, 0.5 * forceTotal + forceBias);
 pr = max(0, 0.5 * forceTotal - forceBias);
+pr = min(pr, pf + cp.boostMaxImbalance * forceTotal);
+pf = min(pf, pr + cp.boostMaxImbalance * forceTotal);
 end
 
 function [pf, pr, rDes] = flightLegForces(ctrl, est, p, cp)
