@@ -13,4 +13,9 @@ s.pairTorque = v(37:42);
 s.pairPower = v(43:48);
 s.actuatorTorqueLimit = v(49:54);
 s.bodyAcceleration = v(55:57);
+if numel(v) >= 69
+    s.frictionForce = reshape(v(58:69), 3, 4);
+else
+    s.frictionForce = zeros(3, 4);
+end
 end

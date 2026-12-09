@@ -21,6 +21,35 @@ classdef legConversionTest < matlab.unittest.TestCase
             testCase.verifyEqual(jointWork, footWork, AbsTol=1e-11);
         end
 
+        function testWorldFrameVirtualWork(testCase)
+            q = [0.55, -0.72; -0.30, 0.45; 0.10, -0.10];
+            qdot = [0.20, -0.15; -0.10, 0.25; 0.05, -0.05];
+            P = [120; 80; 40];
+            T = [10; -15; 5];
+            for theta = [-0.3, 0.3]
+                cmd = legCommandToJointTorque(P, T, zeros(3, 1), q, 0.20, 0.03, 1, theta, "world");
+                leg = jointToEquivalentLeg(q, qdot, 0.20);
+                ct = cos(theta);
+                st = sin(theta);
+                R = [ct, -st; st, ct];
+                footVelWorld = (R * leg.footVelocityBody.').';
+                jointWork = sum(cmd.jointTorque .* qdot, 2);
+                footWork = sum(cmd.forcePerLeg .* footVelWorld, 2);
+                testCase.verifyEqual(jointWork, footWork, AbsTol=1e-9);
+            end
+        end
+
+        function testWorldFrameRotationDirection(testCase)
+            q = [0.55, -0.55];
+            % Pure world vertical force at nonzero pitch produces a horizontal
+            % body-frame component that a body-frame conversion would miss.
+            cmdW = legCommandToJointTorque(100, 0, 0, q, 0.20, 0.03, 1, 0.3, "world");
+            cmdB = legCommandToJointTorque(100, 0, 0, q, 0.20, 0.03, 1);
+            testCase.verifyTrue(max(abs(cmdW.jointTorque - cmdB.jointTorque), [], 'all') > 1e-9);
+            cmd0 = legCommandToJointTorque(100, 0, 0, q, 0.20, 0.03, 1, 0.0, "world");
+            testCase.verifyEqual(cmd0.jointTorque, cmdB.jointTorque, AbsTol=1e-12);
+        end
+
         function testRoundTripOverWorkspace(testCase)
             r = [0.23; 0.31; 0.38; 0.399];
             phi = [-0.20; 0.0; 0.15; 0.25];

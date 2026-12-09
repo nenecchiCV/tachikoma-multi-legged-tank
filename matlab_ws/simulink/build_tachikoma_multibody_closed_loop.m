@@ -41,9 +41,12 @@ add_block('simulink/Discrete/Unit Delay',[modelName '/torque command delay'], ..
     'InitialCondition',mat2str(zeros(16,1),15),'SampleTime',num2str(dt),'Position',[390 110 430 180]);
 add_block('simulink/Signal Routing/Mux',[modelName '/estimator input mux'],'Inputs','2','Position',[210 260 230 340]);
 add_block('simulink/Signal Routing/Mux',[modelName '/controller input mux'],'Inputs','4','Position',[210 390 230 520]);
-add_block('simulink/Signal Routing/Mux',[modelName '/torque conversion mux'],'Inputs','2','Position',[210 80 230 160]);
+add_block('simulink/Signal Routing/Mux',[modelName '/torque conversion mux'],'Inputs','3','Position',[210 80 230 160]);
+add_block('simulink/Signal Routing/Selector',[modelName '/estimated pitch select'], ...
+    'IndexOptionArray',{'Index vector (dialog)'},'IndexParamArray',{'3'}, ...
+    'InputPortWidth','41','Position',[450 235 500 265]);
 addInterpreted(modelName,'Sensor-only Estimator','slEstimatorVector',41,[290 260 380 340]);
-addInterpreted(modelName,'Jump Controller (1 kHz)','slControllerVector',20,[290 390 380 520]);
+addInterpreted(modelName,'Jump Controller (1 kHz)','slMultibodyControllerVector',20,[290 390 380 520]);
 addInterpreted(modelName,'actuator command out','slCtrlUOut',6,[450 455 520 495]);
 addInterpreted(modelName,'force to joint torque conversion','slPlanarForceCommandVector',16,[290 80 380 160]);
 addInterpreted(modelName,'controller state out','slCtrlStateOut',11,[450 390 520 425]);
@@ -68,6 +71,8 @@ add_line(modelName,'controller state out/1','controller state delay/1','autorout
 add_line(modelName,'actuator command out/1','actuator command delay/1','autorouting','on');
 add_line(modelName,'actuator command out/1','torque conversion mux/1','autorouting','on');
 add_line(modelName,'planar multibody plant/1','torque conversion mux/2','autorouting','on');
+add_line(modelName,'Sensor-only Estimator/1','estimated pitch select/1','autorouting','on');
+add_line(modelName,'estimated pitch select/1','torque conversion mux/3','autorouting','on');
 add_line(modelName,'torque conversion mux/1','force to joint torque conversion/1','autorouting','on');
 add_line(modelName,'force to joint torque conversion/1','torque command delay/1','autorouting','on');
 

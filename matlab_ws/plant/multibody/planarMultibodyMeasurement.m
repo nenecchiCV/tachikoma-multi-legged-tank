@@ -42,7 +42,11 @@ normalPair = [cf(2,1) + cf(2,2); cf(2,3) + cf(2,4)];
 normalMeas = max(0, normalPair + p.footForceNoise * randn(2, 1));
 contact = normalMeas > p.contactThreshold;
 wheelRadius = p.skeleton.geometry.wheelRadius;
-wheelSpeed = -wheelRadius * [v(13); v(16)] + p.wheelSpeedNoise * randn(2, 1);
+% Wheel odometry uses the absolute wheel rotation: wheel-encoder relative
+% rate plus hip/knee joint rates and the IMU pitch rate. A relative-only
+% reading overestimates rolling speed whenever the leg chain articulates.
+wheelAbsRate = [v(13) + v(11) + v(12); v(16) + v(14) + v(15)] + imuGyro;
+wheelSpeed = -wheelRadius * wheelAbsRate + p.wheelSpeedNoise * randn(2, 1);
 
 meas = struct();
 meas.t = t;
