@@ -15,3 +15,10 @@ matlab_ws/results/
 __pycache__/
 *.pyc
 .venv/
+
+# Stage 3 local sweep artifacts
+tmp/
+/integrated_random_sweep.mat
+/seed_validation_base167.mat
+/takeoff_*_random_sweep.mat
+/takeoff_random_sweep.mat
