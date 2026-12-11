@@ -92,7 +92,7 @@ if meas.stepValid
     est.stepX = est.x + p.stepSensorX + est.stepDist;
     est.stepConfidence = min(est.stepConfidence + 1, 20);
 elseif est.stepConfidence > 0 && isfinite(est.stepX)
-    est.stepDist = max(0, est.stepX - (est.x + p.stepSensorX));
+    est.stepDist = est.stepX - (est.x + p.stepSensorX);
 end
 est.stepKnown = est.stepConfidence >= 3 && isfinite(est.stepDist);
 
@@ -107,8 +107,14 @@ for i = 1:2
     totalAng = est.theta + meas.legAng(i);
     legVertical(i) = meas.legLen(i) * cos(totalAng);
     footRelX = hipX(i) * ct + meas.legLen(i) * sin(totalAng);
-    footXEst = est.x + footRelX;
-    if est.stepKnown && isfinite(est.stepX) && footXEst > est.stepX + 0.015
+    footStepDist = Inf;
+    if est.stepKnown && isfinite(est.stepDist)
+        % Compare the foot with the step in sensor-relative coordinates. This
+        % depends on leg geometry but not on the absolutely estimated body x,
+        % which is much less accurate during crouch/boost.
+        footStepDist = est.stepDist + p.stepSensorX - footRelX;
+    end
+    if est.stepKnown && footStepDist < -0.015
         footGround(i) = est.stepHeight;
     else
         footGround(i) = 0.0;

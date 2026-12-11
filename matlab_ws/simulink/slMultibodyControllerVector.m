@@ -1,6 +1,6 @@
 function out = slMultibodyControllerVector(in)
 %SLMULTIBODYCONTROLLERVECTOR Controller wrapper using the multibody gains.
-%   Applies the wheel-traction pitch-moment feedforward and stronger pitch
-%   damping that the planar multibody plant needs (see #28).
-out = slControllerVectorCore(in, 'multibody');
+%   The variant selector is a bench-time persistent setting so parameter-set
+%   A/B runs do not require editing the harness or this wrapper.
+out = slControllerVectorCore(in, tachikomaMultibodyControllerVariant());
 end

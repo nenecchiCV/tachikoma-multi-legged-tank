@@ -2,10 +2,13 @@ function cp = tachikomaControllerParams(variant)
 %TACHIKOMACONTROLLERPARAMS Tunable parameters for the step-jump controller.
 %   cp = TACHIKOMACONTROLLERPARAMS() returns the nominal gains used by the
 %   reduced-order frame plant (Stage 1 MIL). TACHIKOMACONTROLLERPARAMS(
-%   'multibody') applies the planar-multibody overrides: wheel traction at
-%   ground level generates a real nose-up pitch moment that the reduced-order
-%   model does not capture, so the stance force split gets a contact-weighted
-%   feedforward term and stronger pitch damping.
+%   'multibody') returns the current planar-multibody design. The variants
+%   'multibody_baseline' and 'multibody_wip' keep the Stage-3 reset point and
+%   the pre-replan exploratory settings available for comparison.
+
+if nargin < 1 || isempty(variant)
+    variant = 'frame';
+end
 
 % Mode enumeration.
 cp.modeDrive = 1;
@@ -50,9 +53,22 @@ cp.boostAzMin = 2.0;         % m/s^2
 cp.boostAzMax = 45.0;        % m/s^2
 cp.boostTimeout = 0.25;      % s
 cp.boostPitchTarget = 0.0;   % rad
+cp.boostPitchKp = 7.0;       % N m/rad desired moment gain during boost
+cp.boostPitchKd = 1.0;       % N m s/rad angular-rate feedback during boost
 cp.boostMinFrontFrac = 0.0;  % minimum front-leg force share during boost
 cp.boostMaxImbalance = 1.0;  % max |pf-pr| as a fraction of total force
-cp.jumpFootBack = 0.0;       % m, foot-behind-hip target during crouch/boost
+cp.boostLenSyncKp = 0.0;     % N/m, front/rear extension-progress correction
+cp.boostLenSyncKd = 0.0;     % N s/m, front/rear extension-rate correction
+cp.boostSyncMaxFrac = 1.0;   % cap on sync bias as a fraction of total force
+cp.jumpFootBackFront = 0.0;  % m, front foot-behind-hip target during crouch/boost
+cp.jumpFootBackRear = 0.0;   % m, rear foot-behind-hip target during crouch/boost
+cp.boostFrontSwingOmegaK = 0.0; % N/(rad/s), angular-momentum feedback through front horizontal foot force
+cp.boostRearSwingOmegaK = 0.0;  % N/(rad/s), angular-momentum feedback through rear horizontal foot force
+cp.boostFrontSwingFF = 0.0;     % N, feedforward front horizontal foot force during boost
+cp.boostRearSwingFF = 0.0;      % N, feedforward rear horizontal foot force during boost
+cp.boostSwingOmegaForceMax = 50.0; % N, saturation for angular-momentum swing-force feedback
+cp.flightFrontSwingOmegaK = 0.0; % N/(rad/s), flight attitude coupling through front leg swing
+cp.flightRearSwingOmegaK = 0.0;  % N/(rad/s), flight attitude coupling through rear leg swing
 
 % Flight leg kinematics.
 cp.flightRetractLen = 0.232; % m
@@ -61,6 +77,7 @@ cp.flightRetractTime = 0.10; % s
 cp.flightExtendEndTime = 0.30; % s
 cp.minFlightTime = 0.12;     % s
 cp.flightFootForward = 0.085; % m, body-relative forward target after rise
+cp.flightFootForwardRear = 0.085; % m, rear-foot forward target after rise
 cp.lenKpFlight = 110.0;      % N/m
 cp.lenKdFlight = 12.0;       % N s/m
 
@@ -69,6 +86,7 @@ cp.landAbsorbTime = 0.14;    % s
 cp.landAbsorbLen = 0.285;    % m body height above upper terrain
 cp.landSettleTime = 0.8;     % s
 cp.landPitchTarget = 0.0;    % rad
+cp.landPitchKp = cp.pitchKp;  % N m/rad, pitch stiffness during LAND
 cp.landPitchKd = 1.0;        % N m s/rad, pitch damping during LAND
 cp.singleFrontKp = 0.0;      % 1/rad, front-only contact force backoff
 cp.singleFrontKd = 0.0;      % s/rad
@@ -85,56 +103,140 @@ cp.swingKdFlight = 22.0;
 cp.maxAbsPitch = 0.65;       % rad
 cp.maxAbsHeightError = 0.35; % m
 
-if nargin >= 1 && strcmpi(variant, 'multibody')
-    % The wheel motors (GIM6010-8, 420 rpm on r=0.03 m wheels) cap the real
-    % surface speed near 1.3 m/s, so cruise and takeoff targets are lowered
-    % and the step trigger is tightened to shorten the required flight range.
-    cp.wheelPitchMomentFF = 0.6;
-    cp.wheelPitchFFMax = 5.0;
-    cp.pitchKd = 3.0;
-    cp.vDrive = 1.15;
-    cp.vJump = 1.10;
-    cp.triggerDist = 0.25;
-    % Stronger extension and a higher liftoff target to keep the feet above
-    % the 0.45 m clearance line across the flight window.
-    cp.vLiftTarget = 4.0;
-    cp.boostAzMax = 55.0;
-    cp.azMaxCrouch = 28.0;
-    cp.boostMinFrontFrac = 0.25;
-    cp.boostMaxImbalance = 0.10;
-    % Exit the boost slightly nose-down: the open-loop flight otherwise
-    % carries the +0.5 rad nose-up kick into the edge landing.
-    cp.boostPitchTarget = 0.0;
-    cp.jumpFootBack = -0.03;
-    % Keep the front wheel loaded through the crouch so the boost push
-    % stays a two-leg event instead of a single-rear-leg kick.
-    cp.crouchPitchTarget = -0.15;
-    % Slower crouch: the nose-down target needs time to shift load forward
-    % onto the front wheel before the boost fires.
-    cp.crouchTime = 0.42;
-    cp.crouchTimeout = 0.55;
-    cp.triggerDist = 0.35;
-    % The wheel actuator model's internal friction (coulomb + viscous) eats
-    % most of the small wheel torque command, so the commanded force headroom
-    % and gain are raised to reach ~1 m/s body speed.
-    cp.wheelForceTotalMax = 80;
-    cp.wheelKp = 40.0;
-    cp.jumpWheelForceMax = 15.0;
-    % Edge touchdown lands on the front wheel first: damp the pitch spike
-    % harder and shed front-leg force while the nose is still rising.
-    cp.landPitchKd = 8.0;
-    cp.singleFrontKp = 6.0;
-    cp.singleFrontKd = 0.6;
-    % Keep the legs tucked through the edge crossing: the front wheel
-    % otherwise catches the riser corner (~sX impulse) and cartwheels.
-    cp.flightRetractLen = 0.225;
-    cp.flightRetractTime = 0.28;
-    cp.flightExtendEndTime = 0.44;
-    cp.flightFootForward = 0.03;
-    cp.flightLandLen = 0.30;
-    % The aggressive forward foot swing pumps the body nose-down through
-    % the whole flight; slow it so the landing attitude stays reachable.
-    cp.swingKpFlight = 60.0;
-    cp.swingKdFlight = 15.0;
+switch lower(string(variant))
+    case "frame"
+        % Nominal reduced-order MIL parameters.
+    case "multibody"
+        cp = applyMultibodyPhysicalConstraints(cp);
+        cp = applyMultibodyBaselineTakeoff(cp);
+        cp = applyMultibodyStage3Design(cp);
+    case "multibody_baseline"
+        cp = applyMultibodyPhysicalConstraints(cp);
+        cp = applyMultibodyBaselineTakeoff(cp);
+    case "multibody_wip"
+        cp = applyMultibodyPhysicalConstraints(cp);
+        cp = applyMultibodyWipTakeoff(cp);
+    otherwise
+        error('tachikomaControllerParams:unknownVariant', ...
+            'Unknown controller parameter variant %s.', variant);
 end
+
+% Experiment-only parameter override hook. Production variants are fully
+% specified above; the override mechanism exists so bench sweeps can vary one
+% parameter at a time without editing this file between simulations.
+overrides = tachikomaControllerParamOverrides();
+names = fieldnames(overrides);
+for k = 1:numel(names)
+    if isfield(cp, names{k})
+        cp.(names{k}) = overrides.(names{k});
+    end
+end
+end
+
+function cp = applyMultibodyPhysicalConstraints(cp)
+% Wheel-drive and traction-pitch items forced by the physical multibody plant.
+cp.wheelPitchMomentFF = 0.6;
+cp.wheelPitchFFMax = 5.0;
+cp.pitchKd = 3.0;
+cp.vDrive = 1.15;
+cp.wheelForceTotalMax = 80;
+cp.wheelKp = 40.0;
+cp.jumpWheelForceMax = 15.0;
+end
+
+function cp = applyMultibodyBaselineTakeoff(cp)
+% S3-0 reset point: no exploratory takeoff/landing symptom patches.
+cp.vJump = 1.10;
+cp.triggerDist = 0.35;
+cp.vLiftTarget = 3.40;
+cp.boostAzMax = 45.0;
+cp.azMaxCrouch = 24.0;
+cp.boostPitchTarget = 0.0;
+cp.boostPitchKp = cp.pitchKp;
+cp.boostPitchKd = cp.pitchKd;
+cp.boostMinFrontFrac = 0.0;
+cp.boostMaxImbalance = 1.0;
+cp.boostLenSyncKp = 0.0;
+cp.boostLenSyncKd = 0.0;
+cp.boostSyncMaxFrac = 1.0;
+cp.jumpFootBackFront = 0.0;
+cp.jumpFootBackRear = 0.0;
+cp.crouchPitchTarget = 0.0;
+cp.crouchTime = 0.19;
+cp.crouchTimeout = 0.29;
+cp.landPitchKd = 1.0;
+cp.singleFrontKp = 0.0;
+cp.singleFrontKd = 0.0;
+cp.singleRearKp = 0.0;
+cp.singleRearKd = 0.0;
+cp.flightRetractLen = 0.232;
+cp.flightRetractTime = 0.10;
+cp.flightExtendEndTime = 0.30;
+cp.flightFootForward = 0.085;
+cp.flightLandLen = 0.320;
+cp.swingKpFlight = 170.0;
+cp.swingKdFlight = 22.0;
+end
+
+function cp = applyMultibodyStage3Design(cp)
+% Stage-3 design values validated on the 0.40 m G2 seed gate.
+cp.triggerDist = 0.50;
+cp.vLiftTarget = 4.37;
+cp.boostAzMax = 109.0;
+cp.boostPitchKp = 0.0;
+cp.boostPitchKd = -15.0;
+cp.boostLenSyncKp = 1000.0;
+cp.boostLenSyncKd = 200.0;
+cp.boostMaxImbalance = 0.8;
+cp.boostFrontSwingOmegaK = -96.25;
+cp.boostRearSwingOmegaK = 110.55;
+cp.boostFrontSwingFF = 0.0;
+cp.boostRearSwingFF = -110.0;
+cp.boostSwingOmegaForceMax = 1000.0;
+cp.crouchPitchTarget = -0.13;
+cp.jumpFootBackFront = -0.073;
+cp.jumpFootBackRear = -0.095;
+cp.jumpWheelForceMax = 37.0;
+cp.wheelPitchMomentFF = 1.2;
+cp.flightRetractLen = 0.20;
+cp.flightRetractTime = 0.20;
+cp.flightExtendEndTime = 0.44;
+cp.flightFootForwardRear = 0.20;
+cp.flightFrontSwingOmegaK = -5.0;
+cp.flightRearSwingOmegaK = -5.0;
+cp.azMaxLand = 16.0;
+cp.landPitchKp = 20.0;
+cp.landPitchKd = 6.0;
+cp.singleFrontKp = 2.0;
+cp.singleFrontKd = 0.5;
+cp.singleRearKp = 4.0;
+cp.singleRearKd = 1.0;
+cp.vLand = 0.0;
+end
+
+function cp = applyMultibodyWipTakeoff(cp)
+% Pre-replan exploratory values kept for A/B comparison (cc71e6c..6592694).
+cp.vJump = 1.10;
+cp.triggerDist = 0.35;
+cp.vLiftTarget = 4.0;
+cp.boostAzMax = 55.0;
+cp.azMaxCrouch = 28.0;
+cp.boostMinFrontFrac = 0.25;
+cp.boostMaxImbalance = 0.10;
+cp.boostPitchTarget = 0.0;
+cp.jumpFootBackFront = -0.03;
+cp.jumpFootBackRear = -0.03;
+cp.crouchPitchTarget = -0.15;
+cp.crouchTime = 0.42;
+cp.crouchTimeout = 0.55;
+cp.landPitchKd = 8.0;
+cp.singleFrontKp = 6.0;
+cp.singleFrontKd = 0.6;
+cp.flightRetractLen = 0.225;
+cp.flightRetractTime = 0.28;
+cp.flightExtendEndTime = 0.44;
+cp.flightFootForward = 0.03;
+cp.flightLandLen = 0.30;
+cp.swingKpFlight = 60.0;
+cp.swingKdFlight = 15.0;
 end

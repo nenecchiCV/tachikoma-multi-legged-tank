@@ -12,6 +12,8 @@ end
 if nargin < 2 || isempty(modelName)
     modelName = 'tachikoma_multibody_closed_loop';
 end
+addpath(fullfile(rootDir, 'simulink'));
+addpath(fullfile(rootDir, 'plant', 'multibody'));
 violations = strings(0, 1);
 controllerSource = fileread(fullfile(rootDir, 'control', 'updateFrameController.m'));
 estimatorSource = fileread(fullfile(rootDir, 'estimation', 'updateFrameEstimator.m'));
