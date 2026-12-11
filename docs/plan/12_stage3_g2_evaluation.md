@@ -125,7 +125,9 @@ seed 1 は剛体中央仕様を満たす。一方、seed 2〜5 の omega・vx �
 
 ## 8. 検証実行
 
-代表動作の平面 replay を [stage3_g2_seed4_replay.gif](assets/stage3_g2_seed4_replay.gif) に出力した。これは seed 4 の production 統合結果から評価専用 truth を使って描画した報告用アニメーションであり、制御・推定へは入力していない。
+代表動作の Multibody Explorer 動画を [stage3_g2_seed4_multibody_explorer.mp4](assets/stage3_g2_seed4_multibody_explorer.mp4) に出力した。これは production harness から plant reference を subsystem へ展開した可視化専用コピーを seed 4・tEnd 5.5 s で実行し、平面モデルに合わせた Y-up/front 表示で記録したものである。`matlab_ws/evaluation/export_multibody_explorer_video.m` で再生成できる。`smwritevideo` の MPEG-4 finalize は非同期なので、export 関数は write 開始後に返り、completion timer が読み取り可能になった時点で duration/frame count を表示する。
+
+補助図として [stage3_g2_seed4_replay.gif](assets/stage3_g2_seed4_replay.gif) も残す。こちらは seed 4 の production 統合結果から評価専用 truth を使って描画した平面 replay であり、Multibody Explorer capture ではない。いずれの可視化も制御・推定へは入力していない。
 
 - [x] production seed 1〜5 の最終コード再実行（`tmp/stage3_batch/finalprod_s*.mat`、全件 `absoluteSuccess=true`）
 - [x] takeoff bench（5/5 liftoff 記録、wall 0。剛体中央仕様との乖離を分類）
@@ -134,7 +136,7 @@ seed 1 は剛体中央仕様を満たす。一方、seed 2〜5 の omega・vx �
 - [x] `stage1RegressionTest`（4/4 合格。縮約 MIL / frame 回帰の非退化を確認）
 - [x] 信号分離監査（harness test 内で合格）
 - [x] MATLAB 静的解析（`STATIC_ISSUE_COUNT=0`）
-- [x] 代表動作の可視化成果物
+- [x] 代表動作の可視化成果物（Multibody Explorer MP4・平面 replay GIF）
 
 ## 9. G2 判定
 

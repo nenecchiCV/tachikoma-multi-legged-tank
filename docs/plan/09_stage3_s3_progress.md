@@ -131,3 +131,53 @@ production variant `multibody` は override なしで seed 1〜5 すべて G2 �
 5. 着地ベンチでは、理想化した真値 estimator ではなく production の実フィルタ状態を初期値へ使う必要があった。zero-error 初期化は flight/landing の脚力配分を変え、再現性のない転倒を生じた。
 
 剛体弾道中央仕様は診断基準として有効だが、Multibody の最終成功は脚リンクとの角運動量交換を含む vz-rich/speed-rich の 2 枝へ分かれた。この扱いは [10_stage3_takeoff_ballistic_spec.md](10_stage3_takeoff_ballistic_spec.md) に記録した。
+
+---
+
+## 2026-12-11 22:10 シャットダウン前メモ（PR / Explorer 動画）
+
+### Git 状態
+
+- Stage 3 本体・検証・レポートは commit 済みで、branch `feat/stage3-multibody-g2-issue-10` は `origin` と同期している（`ahead/behind=0/0`）。
+- 最新 commit は `66e91f7 docs: Stage 3 G2 判定レポートと検証証跡を追加 #10 #11`。
+- PR はまだ作成していない。
+- 未追跡ファイル `matlab_ws/evaluation/export_multibody_explorer_video.m` は Explorer 動画 export 自動化のドラフトであり、まだ end-to-end 検証していない。静的解析は 0 件だが、内部 callback 方式だけでは view 設定できないことが判明しているため、そのまま成果物扱いしないこと。
+
+### Multibody Explorer 動画の未完了状態
+
+- production harness は Model reference を使うため、そのままでは Multibody Explorer 可視化できない。`tmp/tachikoma_multibody_visualization.slx` は plant reference を subsystem へ展開した可視化専用コピーで、seed 4・tEnd 5.5 s の simulation 完了済みだった。
+- 既定の Z-up では平面 x-y モデルが edge-on になり、最初の MP4 は実質使えない。GUI 上で Y-up / Front / Fit を選択すると、段差と機体を側面から正しく表示できることを確認した。
+- ただし `simmechanics.sli.internal.explorer.MechanicsExplorerContext()` に `ModelName` を設定しても `ExplorerId` が空のため、`setViewConvention` は “Multibody Explorer is not open” を返す。内部 callback を再現する方式は現状不完全である。
+- GUI で Save を押した後に取得した Explorer 設定 XML は `tmp/me_settings.txt` に保存した。先頭は `<ExplorerConfiguration><canonicalview>planar_xy</canonicalview>...` で、camera は `Position/Center/Up/XLim/YLim` を持つ単純 XML である。jump 領域へ寄せた編集案は `tmp/me_settings_zoom.xml`（center x=3.0,y=0.35, XLim=1.6, YLim=0.9）。
+- 次回はこの XML を `set_param(mdl,'InternalSimMechanicsExplorerSettings',...)` で開放前に適用するか、開放後に適用して Explorer の Restore を押す方式を優先すること。内部 callback の reverse engineering より確実な見通しがある。
+- frame 座標軸 overlay が多く、画が混雑している。Frame toggle の GUI click は試したが、意図どおり消えているか未確認である。必要なら Frame overlay の状態を確認してから export する。
+- 現時点で最終 `stage3_g2_seed4_multibody_explorer.mp4` は生成されていない。commit 済みの `docs/plan/assets/stage3_g2_seed4_replay.gif` は平面 truth replay であり、Explorer capture ではない。
+
+### GUI automation メモ
+
+- Python user 環境へ `pywinauto` / `pywin32` を install した。
+- `tmp/send_matlab.ps1` と ad hoc Python で MATLAB / Explorer window へ入力できた。Explorer window の座標は session 依存なので、再利用時は screenshot で確認すること。
+- 今回確認したクリック手順: view convention dropdown → `Y up (XY Front)` → `Front` → `Fit`。dropdown を開いた後に focus を変えると popup が閉じるため、同一 script 内で連続 click する必要がある。
+- live MATLAB session の simulation 結果はシャットダウンで失われる。次回は visualization copy を再 simulation する必要がある（GUI 描画ありで数分）。
+
+### 再開時の最短手順
+
+1. `git status` と `git log --oneline -3` を確認する。本体は push 済みなので、残りは基本的に Explorer 動画・レポート更新・PR 作成だけである。
+2. MP4 を必須化する場合は、`tmp/export_me_seed4.m` か `matlab_ws/evaluation/export_multibody_explorer_video.m` を XML settings 方式へ修正し、visualization copy を再 simulation して export する。
+3. MP4 が得られたら `docs/plan/12_stage3_g2_evaluation.md` section 8 へ planar GIF と区別してリンクし、`export_multibody_explorer_video.m` を検証済みにして commit/push する。
+4. 動画を割り切る場合は、planar GIF が truth replay である旨を明示したまま PR を作成できる。ただし Issue #11 の “Multibody Explorer 動画/GIF” 要件には MP4 がある方が確実である。
+
+
+---
+
+## 2026-12-12 03:55 再開後メモ（Explorer 動画）
+
+既存 MATLAB セッションへ MATLAB MCP 経由で接続し、Multibody Explorer 動画を生成した。生成物は `docs/plan/assets/stage3_g2_seed4_multibody_explorer.mp4` で、56 frames・15 fps・3.733 s・1200x678 である。OpenCV と MATLAB `VideoReader` の両方で読み取りを確認した。
+
+重要な technical finding は次の通りである。
+
+1. production harness は Model reference なので Simscape 設定 component を持たない。plant reference を subsystem へ展開しただけでは `SimMechanicsOpenEditorOnUpdate` が存在しない。
+2. 対策として、flatten 後に `attachConfigSetCopy` で `tachikoma_planar_multibody` の active config set をコピーし、visualization copy 側で active 化する。この後に explorer 設定 XML を適用すると、Y-up/front のカメラで Multibody Explorer を開ける。
+3. `InternalSimMechanicsExplorerSettings` は XML 文字列であり、`canonicalview` を `planar_xy`、camera center を x=3.0 m/y=0.35 m、orthographic limit を x=1.6 m/y=0.9 m とした。frame overlay のない正面図が得られた。
+4. `smwritevideo` の MPEG-4 write/finalize は MATLAB が idle へ戻った後に進行する。同じ MATLAB 実行内で `pause`・`drawnow`・`uiwait` による blocking wait をしても finalize は進まず、timeout 直後にファイルが完成する。したがって export 関数は write 開始後に返り、root application data で参照保持した timer が `VideoReader` で duration/frame count を確認する設計とした。
+5. 上記を `matlab_ws/evaluation/export_multibody_explorer_video.m` へ整理した。最終版は短時間 case（tEnd=0.2 s）で end-to-end に検証し、3 frames の MPEG-4 が生成され、completion timer が正常終了後に cleanup されることを確認した。正式 artifact は同じ flatten/simulation/smwritevideo 手順の 5.5 s case から生成した 56 frames の MP4 である。
