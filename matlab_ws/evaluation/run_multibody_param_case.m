@@ -13,6 +13,10 @@ for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimatio
     addpath(fullfile(rootDir, rel{1}));
 end
 
+% The variant and overrides live in persistent stores read by the Simulink
+% wrapper. Restore the production defaults afterwards so a sweep cannot leak
+% into later production runs (including the frame variant) in this session.
+cleanup = onCleanup(@() restoreProductionSelection());
 tachikomaMultibodyControllerVariant(variant);
 tachikomaControllerParamOverrides(overrides);
 result = run_tachikoma_multibody_closed_loop(seed, tEnd);
@@ -57,4 +61,9 @@ summary.landingVx = pm.landing.vx;
 summary.landingVz = pm.landing.vz;
 summary.landingTheta = pm.landing.theta;
 summary.landingOmega = pm.landing.omega;
+end
+
+function restoreProductionSelection()
+tachikomaMultibodyControllerVariant('multibody');
+tachikomaControllerParamOverrides([]);
 end

@@ -127,8 +127,11 @@ phase.peakLegPower = [max(raw(43, :) + raw(45, :) + raw(47, :)); ...
 phase.peakPowerTotal = max(sum([raw(43, :) + raw(45, :) + raw(47, :); ...
     raw(44, :) + raw(46, :) + raw(48, :)], 1));
 phase.finishReached = ~isempty(idxFinish);
+% G2 absolute criterion (replan D2): side-wall contact must be zero over the
+% whole run, not only during flight, so a riser strike during boost or LAND
+% also fails the gate. The flight-only peak is kept as a diagnostic.
 phase.absoluteSuccess = phase.finishReached && isfinite(phase.minClearance) && ...
-    phase.minClearance >= 0.051 && phase.wallPeakFlightX < 1.0;
+    phase.minClearance >= 0.051 && phase.wallPeakX < 1.0;
 
 % Attach compact time-aligned state channels needed for reports. These are
 % evaluation artifacts only; they do not enter estimation or control.

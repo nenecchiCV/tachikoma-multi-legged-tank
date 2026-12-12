@@ -15,10 +15,10 @@
 
 - seed 1〜5 で FINISH へ到達する
 - first-center crossing clearance が front/rear とも 0.051 m 以上
-- flight 中の段差側壁水平力 `wallPeakFlightX` が実質 0 N
+- 全区間の段差側壁水平力 `wallPeakX` が実質 0 N（flight 区間の `wallPeakFlightX` は診断値として併記する）
 - 推定器・制御器へ plant truth を結線しない
 
-`wallPeakFlightZ` は段差上面へ接地したときの法線成分を含むため、側壁衝突の判定には水平 X 成分を使う。
+`wallPeakZ` / `wallPeakFlightZ` は段差上面へ接地したときの法線成分を含むため、側壁衝突の判定には水平 X 成分を使う。
 
 ## 2. production variant による seed 1〜5 結果
 
@@ -38,7 +38,7 @@
 | 4 | yes | 6 | 0.088 | 0.088 | 0.128 | 0 | 1510 | 合格 |
 | 5 | yes | 6 | 0.168 | 0.210 | 0.168 | 0 | 1969 | 合格 |
 
-全 seed で FINISH・clearance 0.051 m 以上・flight 側壁水平力 0 N を満たした。最小余裕は seed 4 front clearance の 0.088 m で、要求に対し +0.037 m である。したがって D2 fallback の絶対基準による G2 判定は合格である。
+全 seed で FINISH・clearance 0.051 m 以上・側壁水平力 0 N（flight 区間・全区間とも）を満たした。最小余裕は seed 4 front clearance の 0.088 m で、要求に対し +0.037 m である。したがって D2 fallback の絶対基準による G2 判定は合格である。
 
 ## 3. liftoff / landing 状態
 
