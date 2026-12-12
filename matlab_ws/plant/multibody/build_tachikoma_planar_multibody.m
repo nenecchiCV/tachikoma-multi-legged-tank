@@ -168,8 +168,8 @@ act.frontHip = addActuator(modelName, 'frontHip actuator', [520 705 610 785]);
 act.rearHip = addActuator(modelName, 'rearHip actuator', [520 1055 610 1135]);
 act.frontKnee = addActuator(modelName, 'frontKnee actuator', [520 805 610 885]);
 act.rearKnee = addActuator(modelName, 'rearKnee actuator', [520 1155 610 1235]);
-act.frontWheel = addActuator(modelName, 'frontWheel actuator', [520 905 610 985]);
-act.rearWheel = addActuator(modelName, 'rearWheel actuator', [520 1255 610 1335]);
+act.frontWheel = addActuator(modelName, 'frontWheel actuator', [520 905 610 985], 'GIM6010-8');
+act.rearWheel = addActuator(modelName, 'rearWheel actuator', [520 1255 610 1335], 'GIM6010-8');
 actNames = {'frontHip','rearHip','frontKnee','rearKnee','frontWheel','rearWheel'};
 for k = 1:numel(actNames)
     add_line(modelName, sprintf('pair command demux/%d', k), [actNames{k} ' actuator/1'], 'autorouting', 'on');
@@ -458,8 +458,15 @@ set_param(blk, 'NormalForceType', 'SmoothSpringDamper', ...
     'SenseNormalForce', 'on', 'SenseFrictionalForce', 'on');
 end
 
-function act = addActuator(modelName, name, position)
+function act = addActuator(modelName, name, position, variant)
 blk = add_block('tachikoma_qdd_actuator_library/QDD Actuator', [modelName '/' name], 'Position', position);
+if nargin >= 4 && ~isempty(variant)
+    % Wheel actuators trade torque for speed: GIM6010-8 (420 rpm) raises the
+    % wheel surface limit to ~1.3 m/s so the drive phase can approach the
+    % commanded cruise speed.
+    set_param(blk, 'LinkStatus', 'none');
+    set_param([getfullname(blk) '/variant 1=A4 2=A2'], 'Value', '2');
+end
 act = struct('block', blk, 'name', name);
 end
 

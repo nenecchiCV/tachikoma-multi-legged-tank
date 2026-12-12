@@ -24,6 +24,11 @@
 | [05_appearance_fidelity.md](05_appearance_fidelity.md) | 外観忠実性制約の影響評価。「見た目ほぼタチコマ」制約下での両立条件 |
 | [06_review.md](06_review.md) | 01〜05 のレビュー記録。指摘事項と修正内容の一覧 |
 | [07_mil_step_jump_next_steps.md](07_mil_step_jump_next_steps.md) | 段差ジャンプ MIL の結果を起点とした次段階計画。モデル忠実度向上・P0/P1・ロバストネス検証のゲート |
+| [08_stage3_g2_replan.md](08_stage3_g2_replan.md) | Stage 3（G2）の再計画。平面 Multibody 閉ループの詰まり要因と、離陸状態仕様・フェーズ別ベンチによる作業分解 |
+| [09_stage3_s3_progress.md](09_stage3_s3_progress.md) | Stage 3 S3 調整の作業ログ。探索結果・失敗分岐・確定過程の記録 |
+| [10_stage3_takeoff_ballistic_spec.md](10_stage3_takeoff_ballistic_spec.md) | 離陸状態仕様。剛体弾道解析・姿勢感度・production liftoff 状態との関係 |
+| [11_stage3_s3_parameter_inventory.md](11_stage3_s3_parameter_inventory.md) | Stage 3 パラメータ棚卸し。variant 構成・baseline・確定設計値と採用根拠 |
+| [12_stage3_g2_evaluation.md](12_stage3_g2_evaluation.md) | G2 判定レポート。seed 1〜5 の絶対基準・制約付き MIL・フェーズベンチ・検証結果 |
 
 ## 調査結論サマリ
 

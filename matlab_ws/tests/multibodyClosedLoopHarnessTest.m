@@ -8,6 +8,20 @@ classdef multibodyClosedLoopHarnessTest < matlab.unittest.TestCase
         end
     end
     methods (Test)
+        function testStage3ProductionParameterSet(testCase)
+            cp = tachikomaControllerParams('multibody');
+            testCase.verifyEqual(cp.triggerDist, 0.50, AbsTol=1e-12);
+            testCase.verifyEqual(cp.boostLenSyncKp, 1000.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.boostLenSyncKd, 200.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.boostFrontSwingOmegaK, -96.25, AbsTol=1e-12);
+            testCase.verifyEqual(cp.boostRearSwingOmegaK, 110.55, AbsTol=1e-12);
+            testCase.verifyEqual(cp.flightFootForwardRear, 0.20, AbsTol=1e-12);
+            testCase.verifyEqual(cp.singleFrontKp, 2.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.singleFrontKd, 0.5, AbsTol=1e-12);
+            testCase.verifyEqual(cp.singleRearKp, 4.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.vLand, 0.0, AbsTol=1e-12);
+        end
+
         function testHarnessCompilesAndHoldsInitialPosture(testCase)
             modelName = 'tachikoma_multibody_closed_loop_test';
             modelPath = build_tachikoma_multibody_closed_loop(modelName);
