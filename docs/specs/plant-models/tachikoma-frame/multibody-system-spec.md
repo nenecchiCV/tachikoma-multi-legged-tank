@@ -35,6 +35,11 @@ IMU 加速度・角速度、関節エンコーダ位置/速度、車輪速度、
 
 平面モデルでは front/rear pair について伸展力、水平脚力、車輪力を `TachikomaPlanarCommandBus` に入れる。測定は planar IMU、脚長/角度/伸展速度、車輪速度、接地荷重、段差センサを `TachikomaPlanarMeasurementBus` に入れる。4脚バスとの対応は左右平均であり、信号意味と単位を変えない。
 
+## 関連仕様
+
+- [planar-multibody-system-spec.md](planar-multibody-system-spec.md): 平面 Multibody プラント（Stage 2/3）
+- [3d-multibody-system-spec.md](3d-multibody-system-spec.md): 4脚3D Multibody プラント（Stage 4）
+
 ## 信号監査
 
 `matlab_ws/evaluation/audit_signal_separation.m` は controller/estimator のソース参照と `tachikoma_frame_closed_loop.slx` の truth fanout を検査する。回帰テスト `stage1RegressionTest` で継続確認する。
