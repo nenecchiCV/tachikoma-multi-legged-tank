@@ -1,14 +1,16 @@
 function tau = legGravityTorque3D(jointPosition, legMasses, linkLength, gravity)
-%LEGGRAVITYTORQUE3D Static gravity-compensation torques of one or more 3-DOF legs.
+%LEGGRAVITYTORQUE3D Gravity-holding torques of one or more 3-DOF legs.
 %   jointPosition rows are [hipRoll hipPitch kneeAbsolute] in the hip-centered
 %   body frame used by jointToLeg3D. The result tau rows are the actuator
-%   torques [hipRoll hipPitchAbsolute kneeAbsolute] that balance the weight of
-%   the thigh/shin/wheel segments at the current pose in the actuator-torque
-%   sign convention of legCommandToJointTorque3D (negative potential-energy
-%   gradient). Adding these torques makes each massless-conversion force
-%   command act on an approximately weightless leg. The sign convention was
-%   confirmed against Simscape joint-acceleration experiments: this torque
-%   direction resists gravity-driven joint collapse.
+%   torques [hipRoll hipPitchAbsolute kneeAbsolute] that hold the
+%   thigh/shin/wheel segment weights against gravity with the hip fixed
+%   (tau = +dU/dq, U = segment potential energy), in the actuator-torque sign
+%   convention of legCommandToJointTorque3D.
+%
+%   For a stance leg, the static actuator torque is
+%       tau = J.' * F + legGravityTorque3D(q)
+%   where F is the downward foot force on the ground, including the leg's own
+%   segment weight (the ground carries it). For a swing leg F = 0.
 
 if nargin < 3 || isempty(linkLength)
     linkLength = 0.20;
@@ -30,7 +32,7 @@ for k = 1:nLeg
         qm = q;
         qp(j) = qp(j) + epsq;
         qm(j) = qm(j) - epsq;
-        tau(k, j) = -(legPotentialEnergy(qp, legMasses, linkLength, gravity) ...
+        tau(k, j) = (legPotentialEnergy(qp, legMasses, linkLength, gravity) ...
             - legPotentialEnergy(qm, legMasses, linkLength, gravity)) / (2 * epsq);
     end
 end

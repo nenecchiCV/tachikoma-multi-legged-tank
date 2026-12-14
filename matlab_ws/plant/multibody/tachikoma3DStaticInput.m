@@ -8,11 +8,10 @@ if nargin < 2 || isempty(tEnd)
 end
 skeleton = tachikomaSkeletonParams();
 q = nominalJointPositions3D(skeleton);
-% The contact carries the leg-segment weight directly once gravity
-% compensation holds the segments. The extension force therefore carries the
-% hip-borne assembly share only: torso assembly plus the four hip clusters.
-massHipBorne = skeleton.bodyMasses.torsoAssembly + 4 * skeleton.legMasses.hipCluster;
-pLeg = 0.25 * massHipBorne * 9.80665;
+% Each stance foot carries one quarter of the whole frame weight (hip-borne
+% assembly plus the leg segments). The segment-weight holding torque is added
+% on top of the force Jacobian term: tau = J.'*F + dU/dq.
+pLeg = 0.25 * skeleton.massFrame * 9.80665;
 cmd = legCommandToJointTorque3D(repmat(pLeg, 4, 1), zeros(4, 1), zeros(4, 1), ...
     zeros(4, 1), q, zeros(3, 1), skeleton.geometry.thighLength, skeleton.geometry.wheelRadius);
 tauGrav = legGravityTorque3D(q, skeleton.legMasses, skeleton.geometry.thighLength, 9.80665);

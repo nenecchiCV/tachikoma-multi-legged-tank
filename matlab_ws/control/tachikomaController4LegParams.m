@@ -11,7 +11,8 @@ cp.rollKp = 18.0;             % N m/rad desired restorative roll moment
 cp.rollKd = 3.0;              % N m s/rad
 cp.rollMomentMax = 8.0;       % N m
 cp.rollForceBiasMaxFrac = 0.45; % max per-pair left/right bias as fraction of pair force
-cp.hipY = 0.13;               % m, left/right hip lateral offset
+skeleton = tachikomaSkeletonParams();
+cp.hipY = skeleton.geometry.hipY; % m, left/right hip lateral offset
 
 % Hip-roll joints keep the neutral lateral stance width when not otherwise
 % loaded. This is a direct joint-level torque overlay on the force Jacobian.

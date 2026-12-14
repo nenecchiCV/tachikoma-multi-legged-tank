@@ -133,13 +133,24 @@ set_param(wheel, 'CylinderRadius', num2str(g.wheelRadius, 15), ...
     'BasedOnType', 'Mass', 'Mass', num2str(lm.wheelUnit, 15), ...
     'ExportEntireGeometry', 'on', 'GraphicDiffuseColor', '[0.08 0.08 0.08]');
 connectPhysical(sys, wheelJoint, 'RConn', 1, wheel, 'RConn', 1);
+% Contact geometry is a massless sphere of wheel radius, as in the planar
+% model. A flat cylinder rim against a plane switches its contact point
+% between the two rim edges under small wheel tilt, which makes the contact
+% force discontinuous and stalls the solver once the hip-roll DOF exists.
+% The cylinder above keeps the wheel inertia and appearance.
+wheelContactSphere = addSmBlock(sys, 'sm_lib/Body Elements/Spherical Solid', ...
+    'wheel contact sphere', [910 260 970 310]);
+set_param(wheelContactSphere, 'SphereRadius', num2str(g.wheelRadius, 15), ...
+    'InertiaType', 'PointMass', 'Mass', '0', ...
+    'ExportEntireGeometry', 'on', 'GraphicOpacity', '0');
+connectPhysical(sys, wheelJoint, 'RConn', 1, wheelContactSphere, 'RConn', 1);
 
 lowerContact = addContact3D(sys, 'lower wheel contact', [1030 150 1100 205], contact, false);
 connectPhysical(sys, 'lower floor geometry', 'RConn', 1, lowerContact, 'LConn', 1);
-connectPhysical(sys, wheel, 'LConn', 1, lowerContact, 'RConn', 1);
+connectPhysical(sys, wheelContactSphere, 'LConn', 1, lowerContact, 'RConn', 1);
 stepContact = addContact3D(sys, 'step wheel contact', [1030 230 1100 285], contact, true);
 connectPhysical(sys, 'step geometry', 'RConn', 1, stepContact, 'LConn', 1);
-connectPhysical(sys, wheel, 'LConn', 1, stepContact, 'RConn', 1);
+connectPhysical(sys, wheelContactSphere, 'LConn', 1, stepContact, 'RConn', 1);
 
 footPosSensor = addSmBlock(sys, ['sm_lib/Frames and' newline 'Transforms/Transform' newline 'Sensor'], ...
     'wheel center position sensor', [720 300 790 355]);

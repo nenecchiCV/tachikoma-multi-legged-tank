@@ -265,10 +265,12 @@ count = numel(bestIdx);
 if count < 3
     return;
 end
+% Coplanar feet satisfy pitch*x + roll*y + z = c (small angles). The common
+% offset c is solved together with the angles so that a three-foot support
+% whose centroid is off the body origin is not biased.
 rel = est.legRel(bestIdx, :);
-d = rel(:, 3);
-A = [rel(:, 2), rel(:, 1)];
-b = mean(d) - d;
+A = [rel(:, 2), rel(:, 1), ones(count, 1)];
+b = -rel(:, 3);
 sol = A \ b;
 rollMeas = sol(1);
 pitchMeas = sol(2);

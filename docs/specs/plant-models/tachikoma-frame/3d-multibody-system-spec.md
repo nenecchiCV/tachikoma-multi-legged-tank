@@ -24,7 +24,7 @@ Stage 4 の 4 脚 3D プラントは、平面 Multibody の脚サブシステム
 
 ### FR-P3D-05 4 輪独立 3D 接触
 
-各車輪は円柱 geometry を export し、下床と段差ブロックへ独立した Spatial Contact Force をもつ。法線ばね・減衰は `tachikomaContactParams.m` の 1 車輪値をそのまま使い（平面モデルの 2 倍換算を解く）、摩擦は SmoothStickSlip で前後・横方向を同時に表現する。段差側壁と上面は同一ブロック geometry とする。
+各車輪は慣性・外観を円柱で、接触 geometry を車輪半径の質量なし球（`wheel contact sphere`）で表し、球が下床と段差ブロックへ独立した Spatial Contact Force をもつ。接触形状は平面モデルと同じ球とする。円柱リム縁と平面の接触では、股 roll による微小な車輪傾きで接触点が左右のリム縁間を跳び、接触力が不連続となってソルバーが停止するため（4 脚同時伸展で t = 0.031 s に Newton 反復非収束を確認）、球接触で連続な接触力を得る。法線ばね・減衰は `tachikomaContactParams.m` の 1 車輪値をそのまま使い（平面モデルの 2 倍換算を解く）、摩擦は SmoothStickSlip で前後・横方向を同時に表現する。段差側壁と上面は同一ブロック geometry とする。
 
 ### FR-P3D-06 信号境界
 
@@ -44,7 +44,7 @@ Stage 4 の 4 脚 3D プラントは、平面 Multibody の脚サブシステム
 
 ## 静的トルク入力
 
-`tachikoma3DStaticInput.m` は質量無し脚の力-トルク変換に加えて、thigh/shin/wheel セグメント重量の重力補償トルク（`legGravityTorque3D.m`、ポテンシャルエネルギー勾配の有限差分）を与える。伸展力は胴体アセンブリ + 股クラスタの 1/4 ずつとする。開ループ保持は不安定系であるため、検証は過渡窓（0.15 s 級）で行う。
+`tachikoma3DStaticInput.m` は接地脚の静的釣り合い `tau = J.' * F + dU/dq` を与える。`F` は各脚の接地力で総質量の重量の 1/4（脚セグメント重量を含む）、`dU/dq` は thigh/shin/wheel セグメントの重力保持トルク（`legGravityTorque3D.m`、ポテンシャルエネルギー勾配の有限差分）である。この入力で接地荷重総和の時間平均は総重量と 0.7 % 以内で一致する。開ループ保持は不安定系であるため、検証は過渡窓（0.15 s 級）で行う。
 
 ## 検証
 
@@ -72,13 +72,13 @@ Stage 4 の 4 脚 3D プラントは、平面 Multibody の脚サブシステム
 | `matlab_ws/plant/multibody/slPack3DTruthVector.m` | truth bus 要素への再配置 |
 | `matlab_ws/plant/multibody/run_tachikoma_3d_open_loop.m` | 開ループ試験ランナ |
 | `matlab_ws/plant/multibody/tachikoma3DStaticInput.m` | 重力補償つき静的入力 |
-| `matlab_ws/control/legGravityTorque3D.m` | 脚セグメント重力補償トルク |
+| `matlab_ws/control/legGravityTorque3D.m` | 脚セグメント重力保持トルク（`+dU/dq`） |
 | `matlab_ws/control/legCommandToJointTorque3D.m` | 等効脚力から関節トルクへの変換（ヤコビアン転置） |
 | `matlab_ws/estimation/jointToLeg3D.m` | 3D 脚順運動学 |
 
 ## 現段階の近似
 
-- 車輪は均質円柱でタイヤ変形を持たず、接触は点接触剛体モデル。
+- 車輪は均質円柱の慣性をもち、接触は車輪半径の球による点接触剛体モデルでタイヤ変形と幅方向の接地を持たない。
 - 段差検出センサは前方限定のスパース計測であり、横方向の地形認識は行わない。
 - ヨーはジャイロ積分のみでドリフトを許容する（推定器仕様側で監視）。
 - 開ループ静的入力は不安定系のため長時間の水平保持を保証しない。閉ループ評価は Stage 5 の対象。
