@@ -1,0 +1,28 @@
+function cp = tachikomaController4LegParams(variant)
+%TACHIKOMACONTROLLER4LEGPARAMS Planar jump gains plus 4-leg distribution gains.
+
+if nargin < 1 || isempty(variant)
+    variant = 'multibody';
+end
+cp = tachikomaControllerParams(variant);
+
+% Roll moment is generated as a left/right difference in vertical leg force.
+cp.rollKp = 18.0;             % N m/rad desired restorative roll moment
+cp.rollKd = 3.0;              % N m s/rad
+cp.rollMomentMax = 8.0;       % N m
+cp.rollForceBiasMaxFrac = 0.45; % max per-pair left/right bias as fraction of pair force
+skeleton = tachikomaSkeletonParams();
+cp.hipY = skeleton.geometry.hipY; % m, left/right hip lateral offset
+
+% Hip-roll joints keep the neutral lateral stance width when not otherwise
+% loaded. This is a direct joint-level torque overlay on the force Jacobian.
+cp.hipRollKp = 6.0;           % N m/rad
+cp.hipRollKd = 0.35;          % N m s/rad
+cp.hipRollTorqueMax = 5.0;    % N m
+
+% Yaw retention is generated as a left/right difference in wheel traction.
+cp.yawKp = 2.0;               % N m/rad desired yaw moment
+cp.yawKd = 0.6;               % N m s/rad
+cp.yawMomentMax = 3.0;        % N m
+cp.yawForceBiasMax = 8.0;     % N per-pair right-minus-left traction bias
+end
