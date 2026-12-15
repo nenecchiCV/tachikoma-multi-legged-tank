@@ -153,6 +153,14 @@ for i = 1:4
 end
 if vCount > 0
     vRes = vResSum / vCount;
+    % Rolling wheel centers are not anchored in the forward direction: they
+    % advance at the rolling speed, which the wheel odometry correction
+    % observes. Applying the foot-fixed constraint to the forward component
+    % would drag the velocity estimate toward zero in proportion to the
+    % drive speed, so only the lateral/vertical non-slip information is kept.
+    vResBody = R.' * vRes;
+    vResBody(1) = 0.0;
+    vRes = R * vResBody;
     est.velocity = est.velocity + 3.0 * vRes * dt;
     est.velocityResidual = vRes;
 else

@@ -25,4 +25,14 @@ cp.yawKp = 2.0;               % N m/rad desired yaw moment
 cp.yawKd = 0.6;               % N m s/rad
 cp.yawMomentMax = 3.0;        % N m
 cp.yawForceBiasMax = 8.0;     % N per-pair right-minus-left traction bias
+
+% Re-apply experiment-only overrides so 4-leg-specific fields added above
+% can be swept by the same bench mechanism as the planar base parameters.
+overrides = tachikomaControllerParamOverrides();
+names = fieldnames(overrides);
+for k = 1:numel(names)
+    if isfield(cp, names{k})
+        cp.(names{k}) = overrides.(names{k});
+    end
+end
 end

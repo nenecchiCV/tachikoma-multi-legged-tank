@@ -30,6 +30,7 @@
 | [11_stage3_s3_parameter_inventory.md](11_stage3_s3_parameter_inventory.md) | Stage 3 パラメータ棚卸し。variant 構成・baseline・確定設計値と採用根拠 |
 | [12_stage3_g2_evaluation.md](12_stage3_g2_evaluation.md) | G2 判定レポート。seed 1〜5 の絶対基準・制約付き MIL・フェーズベンチ・検証結果 |
 | [13_stage4_3d_components.md](13_stage4_3d_components.md) | Stage 4 の 4脚3D プラント・推定器・制御器の構築結果。開ループ検証・平面一致・単体テストの証跡 |
+| [14_stage5_g3_replan.md](14_stage5_g3_replan.md) | Stage 5（G3）の再計画。走行中ピッチ発散の原因分析（車輪摩擦による牽引停滞・モーメントアーム劣化）とフェーズ分割による作業分解 |
 
 ## 調査結論サマリ
 
