@@ -12,20 +12,79 @@ classdef frameController4LegTest < matlab.unittest.TestCase
             p3 = tachikoma3DParams();
             pf = tachikomaFrameParams();
             cp4 = tachikomaController4LegParams('multibody');
+            cp4.wheelKi = 0.0;
+            cp4.wheelFrictionFFGain = 0.0;
+            cp4.wheelCoulombForceTotal = 0.0;
+            cp4.wheelViscousForceTotal = 0.0;
+            cp4.vDesAccelMax = Inf;
+            cp4.vDesDecelMax = Inf;
+            cp4.useWorldAlignedStanceFeet = false;
+            cp4.useRealArmPitchDistribution = false;
             cp2 = tachikomaControllerParams('multibody');
             est3 = nominalEstimatorState3D(p3);
             ctrl4 = initFrameController4Leg(cp4);
-            [ctrl4, cmd] = updateFrameController4Leg(ctrl4, est3, 0.001, pf, cp4); %#ok<NASGU>
+            [~, cmd] = updateFrameController4Leg(ctrl4, est3, 0.001, pf, cp4);
 
             estPlanar = planarEquivalentTestState(est3);
             ctrlPlanar = initFrameController(cp2);
-            [ctrlPlanar, uPlanar] = updateFrameController(ctrlPlanar, estPlanar, 0.001, pf, cp2); %#ok<NASGU>
+            [~, uPlanar] = updateFrameController(ctrlPlanar, estPlanar, 0.001, pf, cp2);
 
             pairSum = [sum(cmd.extensionForce(1:2)); sum(cmd.extensionForce(3:4)); ...
                 sum(cmd.horizontalForce(1:2)); sum(cmd.horizontalForce(3:4)); ...
                 sum(cmd.wheelForce(1:2)); sum(cmd.wheelForce(3:4))];
             testCase.verifyEqual(cmd.pairCommand, uPlanar, AbsTol=1e-12);
             testCase.verifyEqual(pairSum, uPlanar, AbsTol=1e-12);
+        end
+
+        function testSpeedReferenceRampAndIntegral(testCase)
+            p3 = tachikoma3DParams();
+            pf = tachikomaFrameParams();
+            cp = tachikomaController4LegParams('multibody');
+            est = nominalEstimatorState3D(p3);
+            ctrl = initFrameController4Leg(cp);
+            [ctrl, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
+
+            testCase.verifyEqual(ctrl.planar.vDes, 0.001, AbsTol=1e-12);
+            testCase.verifyGreaterThan(sum(cmd.wheelForce), 0.0);
+            testCase.verifyLessThan(sum(cmd.wheelForce), 5.0);
+
+            for k = 1:100
+                [ctrl, ~] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
+            end
+            testCase.verifyGreaterThan(ctrl.planar.wheelInt, 0.0);
+            testCase.verifyGreaterThan(ctrl.planar.vDes, 0.09);
+        end
+
+        function testRealArmPitchDistribution(testCase)
+            p3 = tachikoma3DParams();
+            pf = tachikomaFrameParams();
+            cp = tachikomaController4LegParams('multibody');
+            est = nominalEstimatorState3D(p3);
+            est.pitch = 0.10;
+            est.euler(2) = 0.10;
+            ctrl = initFrameController4Leg(cp);
+            [~, cmd, info] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
+
+            testCase.verifyTrue(info.armDistribution.applied);
+            testCase.verifyGreaterThan(info.armDistribution.frontArm, 0.20);
+            testCase.verifyGreaterThan(info.armDistribution.rearArm, -0.16);
+            testCase.verifyLessThan(cmd.pairCommand(1), info.pairCommandPlanar(1));
+            testCase.verifyGreaterThan(cmd.pairCommand(2), info.pairCommandPlanar(2));
+            testCase.verifyEqual(sum(cmd.pairCommand(1:2)), sum(info.pairCommandPlanar(1:2)), AbsTol=1e-12);
+        end
+
+        function testWorldAlignedStanceFootTarget(testCase)
+            p3 = tachikoma3DParams();
+            pf = tachikomaFrameParams();
+            cp = tachikomaController4LegParams('multibody');
+            est = nominalEstimatorState3D(p3);
+            est.pitch = 0.10;
+            est.euler(2) = 0.10;
+            ctrl = initFrameController4Leg(cp);
+            [~, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
+
+            testCase.verifyLessThan(cmd.pairCommand(3), 0.0);
+            testCase.verifyLessThan(cmd.pairCommand(4), 0.0);
         end
 
         function testRollRestorativeDistribution(testCase)
@@ -35,12 +94,89 @@ classdef frameController4LegTest < matlab.unittest.TestCase
             est = nominalEstimatorState3D(p3);
             est.roll = 0.10;
             ctrl = initFrameController4Leg(cp);
-            [ctrl, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp); %#ok<NASGU>
+            [~, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
 
             testCase.verifyGreaterThan(cmd.extensionForce(2), cmd.extensionForce(1));
             testCase.verifyGreaterThan(cmd.extensionForce(4), cmd.extensionForce(3));
             testCase.verifyEqual(sum(cmd.extensionForce(1:2)), cmd.pairCommand(1), AbsTol=1e-12);
             testCase.verifyEqual(sum(cmd.extensionForce(3:4)), cmd.pairCommand(2), AbsTol=1e-12);
+        end
+
+        function testRollLateralContactWeighting(testCase)
+            p3 = tachikoma3DParams();
+            cp = tachikomaController4LegParams('multibody');
+            est = nominalEstimatorState3D(p3);
+            est.roll = 0.10;
+            est.rollRate = 0.0;
+            est.contact = [true; false; true; false];
+            dist = distributePairCommand4Leg(zeros(6, 1), est, cp);
+
+            testCase.verifyGreaterThan(dist.lateralRollForceCommand, 0.0);
+            testCase.verifyGreaterThan(dist.lateralForce(1), 0.0);
+            testCase.verifyGreaterThan(dist.lateralForce(3), 0.0);
+            testCase.verifyEqual(dist.lateralForce(2), 0.0, AbsTol=1e-12);
+            testCase.verifyEqual(dist.lateralForce(4), 0.0, AbsTol=1e-12);
+            testCase.verifyEqual(sum(dist.lateralForce), dist.lateralRollForceCommand, AbsTol=1e-12);
+        end
+
+        function testPerLegFlightDistribution(testCase)
+            p3 = tachikoma3DParams();
+            pf = tachikomaFrameParams();
+            cp = tachikomaController4LegParams('multibody');
+            est = nominalEstimatorState3D(p3);
+            est.contact(:) = false;
+            est.pairContact(:) = false;
+            est.anyContact = false;
+            est.allContacts = false;
+            est.bothContactPairs = false;
+            est.airTime = 0.20;
+            est.legLen = [0.20; 0.24; 0.20; 0.24];
+            est.legLenRate = zeros(4, 1);
+            est.legForward = [0.02; 0.06; 0.02; 0.06];
+            est.legForwardRate = zeros(4, 1);
+            ctrl = initFrameController4Leg(cp);
+            ctrl.planar.mode = cp.modeFlight;
+            ctrl.planar.tMode = 0.20;
+
+            [ctrl, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
+
+            testCase.verifyEqual(ctrl.mode, cp.modeFlight);
+            testCase.verifyGreaterThan(cmd.extensionForce(1), cmd.extensionForce(2));
+            testCase.verifyGreaterThan(cmd.extensionForce(3), cmd.extensionForce(4));
+            testCase.verifyGreaterThan(cmd.horizontalForce(1), cmd.horizontalForce(2));
+            testCase.verifyGreaterThan(cmd.horizontalForce(3), cmd.horizontalForce(4));
+            testCase.verifyEqual(sum(cmd.extensionForce(1:2)), cmd.pairCommand(1), AbsTol=1e-10);
+            testCase.verifyEqual(sum(cmd.extensionForce(3:4)), cmd.pairCommand(2), AbsTol=1e-10);
+            testCase.verifyEqual(sum(cmd.horizontalForce(1:2)), cmd.pairCommand(3), AbsTol=1e-10);
+            testCase.verifyEqual(sum(cmd.horizontalForce(3:4)), cmd.pairCommand(4), AbsTol=1e-10);
+        end
+
+        function testLandingAirbornePairDeployment(testCase)
+            p3 = tachikoma3DParams();
+            pf = tachikomaFrameParams();
+            cp = tachikomaController4LegParams('multibody');
+            est = nominalEstimatorState3D(p3);
+            est.contact = [true; true; false; false];
+            est.pairContact = [true; false];
+            est.anyContact = true;
+            est.allContacts = false;
+            est.bothContactPairs = false;
+            est.stepHeight = 0.4;
+            est.legLen = [0.32; 0.32; 0.24; 0.22];
+            est.legLenRate = zeros(4, 1);
+            ctrl = initFrameController4Leg(cp);
+            ctrl.planar.mode = cp.modeLand;
+            ctrl.planar.tMode = 0.05;
+
+            [ctrl, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
+
+            testCase.verifyEqual(ctrl.mode, cp.modeLand);
+            testCase.verifyGreaterThan(cmd.extensionForce(3), 0.0);
+            testCase.verifyGreaterThan(cmd.extensionForce(4), cmd.extensionForce(3));
+            expectedRear3 = 0.5 * cp.lenKpFlight * (cp.landAirExtendLen - est.legLen(3));
+            expectedRear4 = 0.5 * cp.lenKpFlight * (cp.landAirExtendLen - est.legLen(4));
+            testCase.verifyEqual(cmd.extensionForce(3), expectedRear3, AbsTol=1e-12);
+            testCase.verifyEqual(cmd.extensionForce(4), expectedRear4, AbsTol=1e-12);
         end
 
         function testYawRestorativeWheelSplit(testCase)
@@ -50,7 +186,7 @@ classdef frameController4LegTest < matlab.unittest.TestCase
             est = nominalEstimatorState3D(p3);
             est.yaw = 0.10;
             ctrl = initFrameController4Leg(cp);
-            [ctrl, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp); %#ok<NASGU>
+            [~, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
 
             testCase.verifyGreaterThan(cmd.wheelForce(1), cmd.wheelForce(2));
             testCase.verifyGreaterThan(cmd.wheelForce(3), cmd.wheelForce(4));
@@ -66,7 +202,7 @@ classdef frameController4LegTest < matlab.unittest.TestCase
             est.jointPosition(:, 1) = 0.05;
             est.jointVelocity(:, 1) = 0.02;
             ctrl = initFrameController4Leg(cp);
-            [ctrl, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp); %#ok<NASGU>
+            [~, cmd] = updateFrameController4Leg(ctrl, est, 0.001, pf, cp);
 
             testCase.verifyTrue(all(cmd.hipRollWidthTorque < 0));
             testCase.verifyTrue(all(isfinite(cmd.hipRollTorqueCmd)));

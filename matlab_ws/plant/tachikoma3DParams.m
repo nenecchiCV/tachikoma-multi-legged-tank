@@ -12,6 +12,7 @@ p.stepHeight = frame.stepHeight;
 p.stepSensorX = frame.stepSensorX;
 p.stepSensorRange = frame.stepSensorRange;
 p.stepSensorRate = frame.stepSensorRate;
+p.stepEdgeMargin = 0.08;
 
 p.imuAccelNoise = frame.imuAccelNoise;
 p.imuGyroNoise = frame.imuGyroNoise;
@@ -25,4 +26,8 @@ p.stepDistNoise = frame.stepDistNoise;
 p.stepHeightNoise = frame.stepHeightNoise;
 p.contactThreshold = 0.5 * frame.contactThreshold;
 p.wheelRadius = frame.skeleton.geometry.wheelRadius;
+p.wheelOdometryCorrectionGain = 120.0;
+p.contactVelocityCorrectionGain = 30.0;
+p.contactHeightVelocityCorrectionGain = 10.0;
+p.contactAccelTrust = 1.0;
 end

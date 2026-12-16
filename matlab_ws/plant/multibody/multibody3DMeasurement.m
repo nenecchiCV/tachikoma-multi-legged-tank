@@ -16,10 +16,14 @@ end
 Rsim = reshape(v(1:9), 3, 3);
 R = simToRobotRotation3D(Rsim);
 omegaBody = simToRobotVector3D(v(10:12));
-accelBody = simToRobotVector3D(v(13:15));
+accelWorld = simToRobotVector3D(v(13:15));
 pos = simToRobotVector3D(v(16:18));
 
-specificForceBody = accelBody + R.' * [0.0; 0.0; p.g];
+% The transform sensor measures translational acceleration as a world-frame
+% free vector. An accelerometer measures specific force: at rest it reads
+% +g upward, while in free fall it reads zero. Form that quantity in world
+% coordinates first, then resolve it into the body frame.
+specificForceBody = R.' * (accelWorld + [0.0; 0.0; p.g]);
 meas = struct();
 meas.t = t;
 meas.imuAccel = specificForceBody + p.imuAccelBias + p.imuAccelNoise * randn(3, 1);

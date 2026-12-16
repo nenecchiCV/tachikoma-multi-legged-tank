@@ -23,8 +23,22 @@ cp.modeFault = 7;
 cp.vDrive = 1.8;             % m/s
 cp.vJump = 1.55;             % m/s
 cp.vLand = 0.7;              % m/s
+cp.vLandFinal = cp.vLand;      % m/s after the initial touchdown hold
+cp.landSpeedHoldTime = Inf;    % s; Inf preserves the legacy landing speed target
+cp.flightSpeedTarget = 0.0;    % m/s, horizontal speed target during flight
 cp.triggerDist = 0.70;       % m, measured forward of the body-mounted sensor
 cp.wheelKp = 18.0;           % N per (m/s), total traction gain
+cp.wheelKi = 0.0;            % N per integrated (m/s), total traction gain
+cp.wheelIntMax = 0.0;        % m, integral-state limit
+cp.wheelCoulombForceTotal = 0.0;  % N, driven-wheel Coulomb loss total
+cp.wheelViscousForceTotal = 0.0;  % N per (m/s), driven-wheel viscous loss total
+cp.wheelFrictionFFGain = 0.0;     % feedforward fraction of modeled wheel loss
+cp.vDesAccelMax = Inf;       % m/s^2, positive speed-reference rate limit
+cp.vDesDecelMax = Inf;       % m/s^2, negative speed-reference rate limit
+cp.useWorldAlignedStanceFeet = false;
+cp.landFootHoldFrontMix = 0.0;
+cp.landFootHoldRearMix = 0.0;
+cp.stanceWorldAlignMax = 0.12; % m
 cp.wheelForceTotalMax = 44;  % N
 cp.wheelPitchMomentFF = 0.0; % fraction of z*fwTotal feedforwarded to stance bias
 cp.wheelPitchFFMax = 0.0;    % N m, cap on the traction-moment feedforward
@@ -78,12 +92,16 @@ cp.flightExtendEndTime = 0.30; % s
 cp.minFlightTime = 0.12;     % s
 cp.flightFootForward = 0.085; % m, body-relative forward target after rise
 cp.flightFootForwardRear = 0.085; % m, rear-foot forward target after rise
+cp.flightFootHoldTime = 0.10;  % s before forward foot swing starts
+cp.flightFootForwardEndTime = 0.26; % s when forward foot swing completes
 cp.lenKpFlight = 110.0;      % N/m
 cp.lenKdFlight = 12.0;       % N s/m
+cp.useFlightProfileRate = false; % true tracks flight profile rates in damping terms
 
 % Landing and finish.
 cp.landAbsorbTime = 0.14;    % s
 cp.landAbsorbLen = 0.285;    % m body height above upper terrain
+cp.landFootBlendTime = 0.55; % s, touchdown foot-hold to hip-centered blend time
 cp.landSettleTime = 0.8;     % s
 cp.landPitchTarget = 0.0;    % rad
 cp.landPitchKp = cp.pitchKp;  % N m/rad, pitch stiffness during LAND
@@ -98,6 +116,8 @@ cp.swingKpStance = 85.0;     % N/m per leg pair
 cp.swingKdStance = 12.0;     % N s/m per leg pair
 cp.swingKpFlight = 170.0;
 cp.swingKdFlight = 22.0;
+cp.flightSwingOmegaHoldTime = Inf; % s, default keeps planar constant-gain behavior
+cp.flightSwingOmegaFadeTime = 0.0; % s, cosine fade after the hold time
 
 % Fault thresholds using estimated quantities.
 cp.maxAbsPitch = 0.65;       % rad
@@ -212,6 +232,7 @@ cp.singleFrontKd = 0.5;
 cp.singleRearKp = 4.0;
 cp.singleRearKd = 1.0;
 cp.vLand = 0.0;
+cp.vLandFinal = cp.vLand;
 end
 
 function cp = applyMultibodyWipTakeoff(cp)
