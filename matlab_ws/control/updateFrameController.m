@@ -29,6 +29,8 @@ switch ctrl.mode
         if ctrl.tMode > cp.minFlightTime && est.anyContact
             ctrl = enterMode(ctrl, cp.modeLand);
             ctrl.zGround = est.stepHeight;
+            ctrl.relXLandFront = est.relX(1);
+            ctrl.relXLandRear = est.relX(2);
             ctrl.relXLand = mean(est.relX);
         end
 
@@ -59,7 +61,7 @@ end
 % Mode-specific references.
 zNominal = p.legNom;
 thetaRef = 0.0;
-vDes = 0.0;
+vDesTarget = 0.0;
 zRef = ctrl.zGround + zNominal;
 azMin = cp.azMinDrive;
 azMax = cp.azMaxDrive;
@@ -68,27 +70,27 @@ switch ctrl.mode
     case cp.modeDrive
         zRef = zNominal;
         if est.calibrated
-            vDes = cp.vDrive;
+            vDesTarget = cp.vDrive;
         else
-            vDes = 0.0;
+            vDesTarget = 0.0;
         end
 
     case cp.modeCrouch
         s = min(max(ctrl.tMode / cp.crouchTime, 0), 1);
         zRef = zNominal + (cp.zCrouch - zNominal) * 0.5 * (1 - cos(pi * s));
-        vDes = cp.vJump;
+        vDesTarget = cp.vJump;
         thetaRef = cp.crouchPitchTarget;
         azMin = cp.azMinCrouch;
         azMax = cp.azMaxCrouch;
 
     case cp.modeBoost
         zRef = cp.zCrouch;
-        vDes = cp.vJump;
+        vDesTarget = cp.vJump;
         thetaRef = cp.boostPitchTarget;
 
     case cp.modeFlight
         zRef = ctrl.zGround + zNominal;
-        vDes = 0.0;
+        vDesTarget = cp.flightSpeedTarget;
 
     case cp.modeLand
         if ctrl.tMode < cp.landAbsorbTime
@@ -98,19 +100,32 @@ switch ctrl.mode
             zRef = ctrl.zGround + cp.landAbsorbLen + ...
                 (zNominal - cp.landAbsorbLen) * 0.5 * (1 - cos(pi * s));
         end
-        vDes = cp.vLand;
+        if ctrl.tMode < cp.landSpeedHoldTime
+            vDesTarget = cp.vLand;
+        else
+            vDesTarget = cp.vLandFinal;
+        end
         thetaRef = cp.landPitchTarget;
         azMin = cp.azMinLand;
         azMax = cp.azMaxLand;
 
     case cp.modeFinish
         zRef = ctrl.zGround + zNominal;
-        vDes = 0.0;
+        vDesTarget = 0.0;
 
     case cp.modeFault
         zRef = ctrl.zGround + zNominal;
-        vDes = 0.0;
+        vDesTarget = 0.0;
 end
+
+if vDesTarget >= ctrl.vDes
+    vDesRate = cp.vDesAccelMax;
+else
+    vDesRate = cp.vDesDecelMax;
+end
+vDesDelta = vDesTarget - ctrl.vDes;
+vDesDelta = min(max(vDesDelta, -vDesRate * dt), vDesRate * dt);
+vDes = ctrl.vDes + vDesDelta;
 
 ctrl.zRef = zRef;
 ctrl.vDes = vDes;
@@ -120,8 +135,15 @@ ctrl.thetaRef = thetaRef;
 % computed before the leg-force split because traction at ground level adds
 % a nose-up pitch moment of z * fwTotal about the body CoM that the stance
 % distribution must absorb.
-fwTotal = cp.wheelKp * (vDes - est.vx);
-fwTotal = min(max(fwTotal, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
+speedError = vDes - est.vx;
+wheelIntNext = ctrl.wheelInt + speedError * dt;
+wheelIntNext = min(max(wheelIntNext, -cp.wheelIntMax), cp.wheelIntMax);
+frictionFF = cp.wheelFrictionFFGain * (cp.wheelCoulombForceTotal * tanh(vDes / 0.02) + cp.wheelViscousForceTotal * est.vx);
+fwUnsat = cp.wheelKp * speedError + cp.wheelKi * wheelIntNext + frictionFF;
+fwTotal = min(max(fwUnsat, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
+if abs(fwUnsat) <= cp.wheelForceTotalMax || speedError * fwUnsat <= 0.0
+    ctrl.wheelInt = wheelIntNext;
+end
 if ctrl.mode == cp.modeBoost
     % During boost only the rear wheel stays loaded; large traction
     % commands there convert into a nose-up pitch kick with no stance
@@ -130,6 +152,7 @@ if ctrl.mode == cp.modeBoost
 end
 if ctrl.mode == cp.modeFlight || ctrl.mode == cp.modeFault
     fwTotal = 0.0;
+    ctrl.wheelInt = 0.0;
 end
 
 contactWeights = double(est.contact(:));
@@ -143,13 +166,16 @@ fwr = fwTotal * contactWeights(2);
 % Traction only acts on wheels that touch the ground; the pitch-moment
 % feedforward therefore uses the contact-weighted share of fwTotal.
 fwPitch = fwf * double(est.contact(1)) + fwr * double(est.contact(2));
+contactWheelFraction = mean(double(est.contact(:)));
+tractionLoss = contactWheelFraction * modeledWheelLoss(est.vx, cp);
+fwPitchForMoment = fwPitch - tractionLoss;
 
 % Vertical leg-force generation.
 if ctrl.mode == cp.modeFlight
-    [pf, pr, rDes] = flightLegForces(ctrl, est, p, cp);
+    [pf, pr, rDes, rRateDes] = flightLegForces(ctrl, est, p, cp);
 else
     if ctrl.mode == cp.modeBoost
-        [pf, pr] = boostLegForces(est, p, cp, fwPitch);
+        [pf, pr] = boostLegForces(est, p, cp, fwPitchForMoment);
     elseif ctrl.mode == cp.modeFault
         pf = 0.0;
         pr = 0.0;
@@ -160,28 +186,39 @@ else
             pitchKpUse = cp.landPitchKp;
             pitchKdUse = cp.landPitchKd;
         end
-        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwPitch, pitchKpUse, pitchKdUse);
+        [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwPitchForMoment, pitchKpUse, pitchKdUse);
     end
     rDes = [NaN; NaN];
+    rRateDes = [NaN; NaN];
 end
 
 % Horizontal foot positioning through leg force.
+relXRateDesFront = 0.0;
+relXRateDesRear = 0.0;
 if ctrl.mode == cp.modeFlight
     kpSwing = cp.swingKpFlight;
     kdSwing = cp.swingKdFlight;
     % Rise first with the feet nearly below the hips, then swing them
     % forward for rear-foot clearance. This sequencing avoids pushing the
     % front wheel into the riser before sufficient height is available.
-    if ctrl.tMode < 0.10
-        s = ctrl.tMode / 0.10;
+    footHoldTime = cp.flightFootHoldTime;
+    footSwingTime = cp.flightFootForwardEndTime - cp.flightFootHoldTime;
+    if ctrl.tMode < footHoldTime
+        s = ctrl.tMode / footHoldTime;
         blend = 0.5 * (1 - cos(pi * s));
+        blendRate = 0.5 * pi * sin(pi * s) / footHoldTime;
         relXDesFront = cp.jumpFootBackFront * (1 - blend);
         relXDesRear = cp.jumpFootBackRear * (1 - blend);
-    elseif ctrl.tMode < 0.26
-        s = (ctrl.tMode - 0.10) / 0.16;
+        relXRateDesFront = -cp.jumpFootBackFront * blendRate;
+        relXRateDesRear = -cp.jumpFootBackRear * blendRate;
+    elseif ctrl.tMode < cp.flightFootForwardEndTime
+        s = (ctrl.tMode - footHoldTime) / footSwingTime;
         blend = 0.5 * (1 - cos(pi * s));
+        blendRate = 0.5 * pi * sin(pi * s) / footSwingTime;
         relXDesFront = cp.flightFootForward * blend;
         relXDesRear = cp.flightFootForwardRear * blend;
+        relXRateDesFront = cp.flightFootForward * blendRate;
+        relXRateDesRear = cp.flightFootForwardRear * blendRate;
     else
         relXDesFront = cp.flightFootForward;
         relXDesRear = cp.flightFootForwardRear;
@@ -192,10 +229,14 @@ elseif ctrl.mode == cp.modeLand
     % Preserve the forward foot position achieved in flight, then blend it
     % back to the nominal hip-centered position. A step change here slides
     % the rear wheel backward off the step edge.
-    s = min(ctrl.tMode / 0.55, 1);
-    relXDes = ctrl.relXLand * 0.5 * (1 + cos(pi * s));
-    relXDesFront = relXDes;
-    relXDesRear = relXDes;
+    s = min(ctrl.tMode / cp.landFootBlendTime, 1);
+    holdScale = 0.5 * (1 + cos(pi * s));
+    frontHold = (1 - cp.landFootHoldFrontMix) * ctrl.relXLand + ...
+        cp.landFootHoldFrontMix * ctrl.relXLandFront;
+    rearHold = (1 - cp.landFootHoldRearMix) * ctrl.relXLand + ...
+        cp.landFootHoldRearMix * ctrl.relXLandRear;
+    relXDesFront = frontHold * holdScale;
+    relXDesRear = rearHold * holdScale;
 elseif ctrl.mode == cp.modeCrouch || ctrl.mode == cp.modeBoost
     kpSwing = cp.swingKpStance;
     kdSwing = cp.swingKdStance;
@@ -211,10 +252,20 @@ else
     kdSwing = cp.swingKdStance;
     relXDesFront = 0.0;
     relXDesRear = 0.0;
+    if cp.useWorldAlignedStanceFeet
+        alignX = -est.z * tan(est.theta);
+        alignX = min(max(alignX, -cp.stanceWorldAlignMax), cp.stanceWorldAlignMax);
+        relXDesFront = relXDesFront + alignX;
+        relXDesRear = relXDesRear + alignX;
+    end
 end
 
-tf = kpSwing * (relXDesFront - est.relX(1)) - kdSwing * est.relVX(1);
-tr = kpSwing * (relXDesRear - est.relX(2)) - kdSwing * est.relVX(2);
+if ~cp.useFlightProfileRate
+    relXRateDesFront = 0.0;
+    relXRateDesRear = 0.0;
+end
+tf = kpSwing * (relXDesFront - est.relX(1)) - kdSwing * (est.relVX(1) - relXRateDesFront);
+tr = kpSwing * (relXDesRear - est.relX(2)) - kdSwing * (est.relVX(2) - relXRateDesRear);
 if ctrl.mode == cp.modeBoost
     omegaForceMax = cp.boostSwingOmegaForceMax;
     frontOmegaForce = min(max(cp.boostFrontSwingOmegaK * est.omega, -omegaForceMax), omegaForceMax);
@@ -222,8 +273,21 @@ if ctrl.mode == cp.modeBoost
     tf = tf + cp.boostFrontSwingFF + frontOmegaForce;
     tr = tr + cp.boostRearSwingFF + rearOmegaForce;
 elseif ctrl.mode == cp.modeFlight
-    tf = tf + cp.flightFrontSwingOmegaK * est.omega;
-    tr = tr + cp.flightRearSwingOmegaK * est.omega;
+    % Angular-momentum correction is most useful immediately after liftoff.
+    % Holding it for the whole flight fights the later foot-forward placement
+    % needed for landing, so the 3-D jump can optionally fade it out. The
+    % default infinite hold time preserves the planar Stage-3 behavior.
+    omegaGainScale = 1.0;
+    if ctrl.tMode > cp.flightSwingOmegaHoldTime
+        if cp.flightSwingOmegaFadeTime <= 0.0
+            omegaGainScale = 0.0;
+        else
+            sFade = min((ctrl.tMode - cp.flightSwingOmegaHoldTime) / cp.flightSwingOmegaFadeTime, 1.0);
+            omegaGainScale = 0.5 * (1 + cos(pi * sFade));
+        end
+    end
+    tf = tf + omegaGainScale * cp.flightFrontSwingOmegaK * est.omega;
+    tr = tr + omegaGainScale * cp.flightRearSwingOmegaK * est.omega;
 end
 
 if ctrl.mode == cp.modeFault
@@ -240,12 +304,23 @@ info.vDes = vDes;
 info.thetaRef = thetaRef;
 info.fwTotal = fwTotal;
 info.rDes = rDes;
+info.rRateDes = rRateDes;
+info.relXDes = [relXDesFront; relXDesRear];
+info.relXRateDes = [relXRateDesFront; relXRateDesRear];
+info.swingKp = kpSwing;
+info.swingKd = kdSwing;
 info.faultReason = ctrl.faultReason;
 end
 
 function ctrl = enterMode(ctrl, mode)
 ctrl.mode = mode;
 ctrl.tMode = 0.0;
+ctrl.wheelInt = 0.0;
+end
+
+function loss = modeledWheelLoss(speed, cp)
+loss = cp.wheelCoulombForceTotal * tanh(speed / 0.02) + ...
+    cp.wheelViscousForceTotal * speed;
 end
 
 function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwTotal, pitchKpUse, pitchKdUse)
@@ -320,21 +395,31 @@ pr = min(pr, pf + cp.boostMaxImbalance * forceTotal);
 pf = min(pf, pr + cp.boostMaxImbalance * forceTotal);
 end
 
-function [pf, pr, rDes] = flightLegForces(ctrl, est, p, cp)
+function [pf, pr, rDes, rRateDes] = flightLegForces(ctrl, est, p, cp)
 t = ctrl.tMode;
+lenTargetRate = 0.0;
 if t < cp.flightRetractTime
     lenTarget = cp.flightRetractLen;
 elseif t < cp.flightExtendEndTime
-    s = (t - cp.flightRetractTime) / (cp.flightExtendEndTime - cp.flightRetractTime);
-    lenTarget = cp.flightRetractLen + ...
-        (cp.flightLandLen - cp.flightRetractLen) * 0.5 * (1 - cos(pi * s));
+    extendTime = cp.flightExtendEndTime - cp.flightRetractTime;
+    s = (t - cp.flightRetractTime) / extendTime;
+    lenDelta = cp.flightLandLen - cp.flightRetractLen;
+    lenTarget = cp.flightRetractLen + lenDelta * 0.5 * (1 - cos(pi * s));
+    lenTargetRate = lenDelta * 0.5 * pi * sin(pi * s) / extendTime;
 else
     lenTarget = cp.flightLandLen;
 end
 rDes = [lenTarget; lenTarget];
+rRateDes = [lenTargetRate; lenTargetRate];
 
-pf = cp.lenKpFlight * (lenTarget - est.len(1)) - cp.lenKdFlight * est.lenRate(1);
-pr = cp.lenKpFlight * (lenTarget - est.len(2)) - cp.lenKdFlight * est.lenRate(2);
+if ~cp.useFlightProfileRate
+    lenTargetRate = 0.0;
+    rRateDes = [0.0; 0.0];
+end
+pf = cp.lenKpFlight * (lenTarget - est.len(1)) - ...
+    cp.lenKdFlight * (est.lenRate(1) - lenTargetRate);
+pr = cp.lenKpFlight * (lenTarget - est.len(2)) - ...
+    cp.lenKdFlight * (est.lenRate(2) - lenTargetRate);
 
 % Keep the explicit dependency on parameters visible and bounded in units of
 % leg-pair force. The plant applies the final actuator envelope.

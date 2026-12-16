@@ -11,9 +11,33 @@ if nargin < 5 || isempty(cp)
 end
 
 estPlanar = estimator3DToPlanarState(est);
-[ctrl.planar, uPair, infoPlanar] = updateFrameController(ctrl.planar, estPlanar, dt, p, cp);
+[ctrl.planar, uPairPlanar, infoPlanar] = updateFrameController(ctrl.planar, estPlanar, dt, p, cp);
+cpArm = cp;
+if ctrl.planar.mode == cp.modeBoost
+    cpArm.useRealArmPitchDistribution = false;
+end
+[uPair, armDistribution] = adjustVerticalPairArms4Leg(uPairPlanar, est, p, cpArm);
 
-forceDist = distributePairCommand4Leg(uPair, est, cp);
+flightLenTarget = [];
+horizontalPlan = [];
+if ctrl.planar.mode == cp.modeFlight
+    flightLenTarget = struct('target', infoPlanar.rDes, 'rate', infoPlanar.rRateDes);
+    horizontalPlan = struct('target', infoPlanar.relXDes, ...
+        'rate', infoPlanar.relXRateDes, ...
+        'kp', infoPlanar.swingKp, 'kd', infoPlanar.swingKd);
+elseif ctrl.planar.mode == cp.modeLand && isfinite(cp.landAirExtendLen)
+    landLen = nan(2, 1);
+    landRate = zeros(2, 1);
+    for pair = 1:2
+        if ~est.pairContact(pair)
+            landLen(pair) = cp.landAirExtendLen;
+        end
+    end
+    if any(isfinite(landLen))
+        flightLenTarget = struct('target', landLen, 'rate', landRate);
+    end
+end
+forceDist = distributePairCommand4Leg(uPair, est, cp, flightLenTarget, horizontalPlan);
 forceCmd = struct();
 forceCmd.extensionForce = forceDist.extensionForce;
 forceCmd.horizontalForce = forceDist.horizontalForce;
@@ -44,8 +68,51 @@ ctrl.faultReason = ctrl.planar.faultReason;
 
 info = infoPlanar;
 info.distribution = forceDist;
+info.armDistribution = armDistribution;
+info.pairCommandPlanar = uPairPlanar;
 info.estimatorPlanar = estPlanar;
 end
+
+function [uAdj, armInfo] = adjustVerticalPairArms4Leg(u, est, p, cp)
+uAdj = u;
+armInfo = struct('applied', false, 'frontArm', NaN, 'rearArm', NaN, ...
+    'momentDesired', NaN, 'frontForceBefore', u(1), 'rearForceBefore', u(2));
+if ~isfield(cp, 'useRealArmPitchDistribution') || ~cp.useRealArmPitchDistribution
+    return;
+end
+if ~all(est.pairContact)
+    return;
+end
+forceTotal = u(1) + u(2);
+if forceTotal <= 1e-6
+    return;
+end
+skeleton = p.skeleton;
+leg = jointToLeg3D(est.jointPosition, zeros(size(est.jointPosition)), ...
+    skeleton.geometry.thighLength);
+legRel = leg.position + skeleton.geometry.hipPositions;
+R = eulerToRotationMatrix3D([est.roll; est.pitch; est.yaw]);
+footRelWorld = (R * legRel.').';
+frontArm = mean(footRelWorld(1:2, 1));
+rearArm = mean(footRelWorld(3:4, 1));
+armSpan = frontArm - rearArm;
+if armSpan < 0.05
+    return;
+end
+momentDesired = (u(1) - 0.5 * forceTotal) * 2 * p.hipX;
+frontForce = (momentDesired - rearArm * forceTotal) / armSpan;
+frontForce = min(max(frontForce, 0.0), forceTotal);
+rearForce = forceTotal - frontForce;
+uAdj(1) = frontForce;
+uAdj(2) = rearForce;
+armInfo.applied = true;
+armInfo.frontArm = frontArm;
+armInfo.rearArm = rearArm;
+armInfo.momentDesired = momentDesired;
+armInfo.frontForceAfter = frontForce;
+armInfo.rearForceAfter = rearForce;
+end
+
 
 function estPlanar = estimator3DToPlanarState(est)
 % Aggregate the physical four-leg estimator output into the planar effective

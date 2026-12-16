@@ -1,0 +1,4 @@
+Stage-5 3D signal separation audit
+model: tachikoma_3d_mb_closed_loop
+passed: 1
+violations: 0

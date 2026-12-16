@@ -11,7 +11,16 @@ classdef threeDClosedLoopHarnessTest < matlab.unittest.TestCase
         function testStage5ProductionParameterSet(testCase)
             cp = tachikomaController4LegParams('multibody');
             testCase.verifyEqual(cp.triggerDist, 0.50, AbsTol=1e-12);
-            testCase.verifyEqual(cp.rollKp, 18.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.boostLenSyncKp, 8000.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.boostLenSyncKd, 1600.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.flightFootForwardRear, 0.26, AbsTol=1e-12);
+            testCase.verifyEqual(cp.flightLandLen, 0.34, AbsTol=1e-12);
+            testCase.verifyTrue(cp.useFlightProfileRate);
+            testCase.verifyEqual(cp.flightSpeedTarget, 1.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.vLandFinal, 0.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.landSpeedHoldTime, 0.60, AbsTol=1e-12);
+            testCase.verifyEqual(cp.landAirExtendLen, 0.34, AbsTol=1e-12);
+            testCase.verifyEqual(cp.rollKp, 35.0, AbsTol=1e-12);
             testCase.verifyEqual(cp.hipRollKp, 6.0, AbsTol=1e-12);
             testCase.verifyEqual(cp.yawKp, 2.0, AbsTol=1e-12);
         end

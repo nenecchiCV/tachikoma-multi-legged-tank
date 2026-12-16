@@ -1,6 +1,7 @@
-function [summary, result, pm] = run_3d_mb_param_case(seed, tEnd, overrides)
+function [summary, pm] = run_3d_mb_param_case(seed, tEnd, overrides)
 %RUN_3D_MB_PARAM_CASE Run one 3-D multibody simulation and return compact metrics.
-%   This helper keeps parameter sweeps independent of the large Simscape logs.
+%   The raw Simscape logs stay local to the worker/function scope; callers
+%   receive only the scalar summary and compact phase-metric evidence.
 %   OVERRIDES is a struct of experiment-only controller parameter overrides.
 %   Production validation passes an empty struct so the persistent override
 %   store stays cleared by the cleanup restore.
@@ -9,7 +10,7 @@ if nargin < 1 || isempty(seed), seed = 1; end
 if nargin < 2 || isempty(tEnd), tEnd = 6.0; end
 if nargin < 3 || isempty(overrides), overrides = struct(); end
 
-rootDir = fileparts(fileparts(mfilename('fullpath')));
+rootDir = resolve_tachikoma_matlab_ws();
 for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','evaluation','simulink','simulink/multibody'}
     addpath(fullfile(rootDir, rel{1}));
 end

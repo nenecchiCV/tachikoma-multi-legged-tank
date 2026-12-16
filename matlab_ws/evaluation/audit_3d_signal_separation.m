@@ -8,7 +8,7 @@ function report = audit_3d_signal_separation(rootDir, modelName)
 %   feedback paths rather than the plant truth port.
 
 if nargin < 1
-    rootDir = fileparts(fileparts(mfilename('fullpath')));
+    rootDir = resolve_tachikoma_matlab_ws();
 end
 if nargin < 2 || isempty(modelName)
     modelName = 'tachikoma_3d_mb_closed_loop';

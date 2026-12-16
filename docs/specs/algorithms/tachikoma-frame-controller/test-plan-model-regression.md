@@ -44,4 +44,4 @@ CSV・Markdown・重ね合わせ図を出力する。seed 1〜5 の固定基準�
 
 ## 信号境界監査
 
-`audit_signal_separation.m` を CI 相当テストに含め、controller/estimator が truth や plant 微分内部を参照しないこと、Simulink の truth delay が plant入力・sensor入力・評価 outport 以外へ直接接続されないことを確認する。
+`audit_signal_separation.m` と 4脚3D 用の `audit_3d_signal_separation.m` を CI 相当テストに含め、controller/estimator が truth や plant 微分内部を参照しないこと、Simulink の truth delay / truth z fanout が plant入力・sensor入力・評価 outport 以外へ直接接続されないことを確認する。Stage 5 では `threeDClosedLoopHarnessTest` が compile に加えてこの監査を実行する。

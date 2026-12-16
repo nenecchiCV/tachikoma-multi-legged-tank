@@ -8,9 +8,9 @@ v(3) = ctrl.zGround;
 v(4) = ctrl.zRef;
 v(5) = ctrl.vDes;
 v(6) = ctrl.thetaRef;
-v(7) = ctrl.boostCount;
-v(8) = ctrl.flightCount;
-v(9) = ctrl.landCount;
+v(7) = ctrl.wheelInt;
+v(8) = ctrl.relXLandFront;
+v(9) = ctrl.relXLandRear;
 v(10) = ctrl.relXLand;
 v(11) = ctrl.finishTime;
 if ~isfinite(v(11))

@@ -28,7 +28,7 @@ Stage 4 の 4 脚 3D プラントは、平面 Multibody の脚サブシステム
 
 ### FR-P3D-06 信号境界
 
-入力 `u` は `TachikomaCommandBus`、出力は生センサベクトル `sens`（181 要素）と truth bus `z` とする。`sens` から `y` への変換は sensor model 層（`multibody3DMeasurement.m`）に閉じ込め、推定器・制御器は truth を参照しない。監査は `audit_3d_signal_separation.m` がソース境界を検査する。
+入力 `u` は `TachikomaCommandBus`、出力は生センサベクトル `sens`（181 要素）と truth bus `z` とする。`sens` から `y` への変換は sensor model 層（`multibody3DMeasurement.m`）に閉じ込め、推定器・制御器は truth を参照しない。監査は `audit_3d_signal_separation.m` がソース境界を検査する。 Transform Sensor の並進加速度は world 座標の自由ベクトルとして扱い、sensor model で重力を加えた specific force を body 座標へ変換する。
 
 ### FR-P3D-07 開ループ試験
 
@@ -69,6 +69,10 @@ Stage 4 の 4 脚 3D プラントは、平面 Multibody の脚サブシステム
 | `matlab_ws/simulink/multibody/tachikoma_3d_mb_plant.slx` | 生成済みプラント |
 | `matlab_ws/simulink/multibody/tachikoma_3d_leg_library.slx` | 生成済み脚ライブラリ |
 | `matlab_ws/plant/multibody/multibody3DMeasurement.m` | 生信号から測定 bus への sensor model 変換 |
+| `matlab_ws/simulink/run_tachikoma_3d_mb.m` | 4脚3D 閉ループ実行 |
+| `matlab_ws/evaluation/validate_3d_seed_gate.m` | seed 別 FINISH・clearance・wall・姿勢判定 |
+| `matlab_ws/evaluation/run_stage5_g3_validation.m` | G3 証跡生成 |
+| `matlab_ws/evaluation/export_3d_explorer_video.m` | 代表動作の Multibody Explorer 動画出力 |
 | `matlab_ws/plant/multibody/slPack3DTruthVector.m` | truth bus 要素への再配置 |
 | `matlab_ws/plant/multibody/run_tachikoma_3d_open_loop.m` | 開ループ試験ランナ |
 | `matlab_ws/plant/multibody/tachikoma3DStaticInput.m` | 重力補償つき静的入力 |
@@ -81,4 +85,4 @@ Stage 4 の 4 脚 3D プラントは、平面 Multibody の脚サブシステム
 - 車輪は均質円柱の慣性をもち、接触は車輪半径の球による点接触剛体モデルでタイヤ変形と幅方向の接地を持たない。
 - 段差検出センサは前方限定のスパース計測であり、横方向の地形認識は行わない。
 - ヨーはジャイロ積分のみでドリフトを許容する（推定器仕様側で監視）。
-- 開ループ静的入力は不安定系のため長時間の水平保持を保証しない。閉ループ評価は Stage 5 の対象。
+- 開ループ静的入力は不安定系のため長時間の水平保持を保証しない。閉ループ評価は Stage 5 で実施済みであり、production seed 1〜5 で FINISH 5/5・側壁水平力 0 N・着地後 roll/yaw 最大 1.55/3.13 deg を記録した。詳細は `docs/plan/15_stage5_g3_evaluation.md`。

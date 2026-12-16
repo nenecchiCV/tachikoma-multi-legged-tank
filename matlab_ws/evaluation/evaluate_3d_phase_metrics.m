@@ -162,12 +162,10 @@ phase.peakJointPower = max(abs(actP), [], 3);
 phase.peakPowerTotal = max(sum(sum(abs(actP), 2), 1), [], 3);
 phase.actuatorTorque = actT;
 phase.actuatorPower = actP;
-% Signed joint speed estimate from the mechanical power/torque ratio. Points
-% with near-zero torque carry no envelope-margin information and are NaN.
-speedEstimate = nan(4, 4, N);
-mask = abs(actT) > 1e-6;
-speedEstimate(mask) = actP(mask) ./ actT(mask);
-phase.jointSpeed = speedEstimate;
+phase.jointSpeed = actuatorSpeedFromRaw3D(result, N);
+phase.actuatorTorqueLimit = actuatorTorqueLimitFromRaw3D(result, N);
+phase.actuatorMotorTorque = actuatorMotorTorqueFromOutput3D(actT, phase.jointSpeed);
+phase.actuatorTorqueCmd = actuatorTorqueCommandAtTimes3D(result, t);
 
 phase.finishReached = ~isempty(idxFinish);
 phase.finishTime = phase.finish.time;
@@ -184,6 +182,95 @@ phase.channels = struct( ...
     'footBottomZ', footBottom, ...
     'wallX', wallX, ...
     'wallZ', wallZ);
+end
+
+function speed = actuatorSpeedFromRaw3D(result, N)
+%ACTUATORSPEEDFROMRAW3D Direct actuator-coordinate speed traces.
+%   Hip roll/pitch use their encoder rates directly. The ideal parallel knee
+%   actuator drives absolute knee angle, so its speed is hipPitch + kneeRel.
+%   The wheel actuator input is sign-inverted relative to the wheel joint
+%   encoder in the leg model. Columns are hipRoll/hipPitch/knee/wheel.
+speed = nan(4, 4, N);
+if isfield(result, 'sensRaw') && size(result.sensRaw, 2) >= N
+    raw = result.sensRaw;
+    for leg = 1:4
+        base = 22 + (leg - 1) * 40;
+        speed(leg, 1, :) = raw(base + 3, 1:N);
+        speed(leg, 2, :) = raw(base + 4, 1:N);
+        speed(leg, 3, :) = raw(base + 4, 1:N) + raw(base + 5, 1:N);
+        speed(leg, 4, :) = -raw(base + 6, 1:N);
+    end
+    return;
+end
+
+% Fallback for older reduced logs that do not carry sensRaw. This ratio is
+% ill-conditioned near zero torque and is retained only for compatibility.
+if isfield(result, 'truthBus')
+    actT = reshape(result.truthBus.actuatorTorque.Data, 4, 4, N);
+    actP = reshape(result.truthBus.actuatorPower.Data, 4, 4, N);
+    mask = abs(actT) > 1e-6;
+    speed(mask) = actP(mask) ./ actT(mask);
+end
+end
+
+function limit = actuatorTorqueLimitFromRaw3D(result, N)
+%ACTUATORTORQUELIMITFROMRAW3D Direct actuator torque-limit traces.
+%   Columns are hipRoll/hipPitch/knee/wheel. The leg raw layout stores four
+%   output-torque scalars, then four torque-limit scalars, then four powers.
+limit = nan(4, 4, N);
+if isfield(result, 'sensRaw') && size(result.sensRaw, 2) >= N
+    raw = result.sensRaw;
+    for leg = 1:4
+        base = 22 + (leg - 1) * 40;
+        for joint = 1:4
+            limit(leg, joint, :) = raw(base + 31 + joint, 1:N);
+        end
+    end
+end
+end
+
+function motorTorque = actuatorMotorTorqueFromOutput3D(outputTorque, jointSpeed)
+%ACTUATORMOTORTORQUEFROMOUTPUT3D Reconstruct pre-friction actuator torque.
+%   qddActuatorStep forms output torque as state torque minus Coulomb and
+%   viscous loss. The envelope limits the pre-friction state torque, so add
+%   the loss back for envelope assessment. Hip and knee channels use A-4 and
+%   the wheel channel uses A-2; their present loss coefficients are equal,
+%   but the channel mapping is kept explicit.
+pA4 = qddActuatorParams('GIM8108-8');
+pA2 = qddActuatorParams('GIM6010-8');
+channelParams = [pA4, pA4, pA4, pA2];
+motorTorque = nan(size(outputTorque));
+for joint = 1:4
+    ap = channelParams(joint);
+    speed = squeeze(jointSpeed(:, joint, :));
+    loss = ap.coulombFriction * tanh(speed / 0.02) + ap.viscousFriction * speed;
+    motorTorque(:, joint, :) = squeeze(outputTorque(:, joint, :)) + loss;
+end
+end
+
+function cmd = actuatorTorqueCommandAtTimes3D(result, t)
+%ACTUATORTORQUECOMMANDATTIMES3D Sample-held controller torque commands.
+%   Columns are hipRoll/hipPitch/knee/wheel, aligned by zero-order hold to
+%   the variable-rate truth timestamps used by the phase metrics.
+N = numel(t);
+cmd = nan(4, 4, N);
+if ~isfield(result, 'ctrlOut') || ~isprop(result.ctrlOut, 'Data') || isempty(result.ctrlOut.Data)
+    return;
+end
+tc = result.ctrlOut.Time(:);
+data = result.ctrlOut.Data;
+if ~ismatrix(data)
+    data = squeeze(data);
+end
+if size(data, 1) ~= numel(tc) || size(data, 2) < 27 || numel(tc) < 2
+    return;
+end
+for joint = 1:4
+    for leg = 1:4
+        col = 12 + (joint - 1) * 4 + (leg - 1);
+        cmd(leg, joint, :) = interp1(tc, data(:, col), t, 'previous', 'extrap');
+    end
+end
 end
 
 function x = reshape3(data, width, N)

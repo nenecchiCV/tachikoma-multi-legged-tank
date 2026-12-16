@@ -88,6 +88,51 @@ classdef frameEstimator3DTest < matlab.unittest.TestCase
             testCase.verifyEqual(est.yaw, yawRate * 0.2, AbsTol=0.015);
         end
 
+        function testWheelOdometrySubtractsLegArticulation(testCase)
+            p = tachikoma3DParams();
+            meas = syntheticContactMeasurement3D(p, 0.31, zeros(3, 1), true(4, 1));
+            leg = jointToLeg3D(meas.jointPosition, zeros(4, 3), p.skeleton.geometry.thighLength);
+            footMotionX = 0.12;
+            truthVx = 0.25;
+            qdot = zeros(4, 3);
+            for i = 1:4
+                qdot(i, :) = (leg.jacobian(:, :, i) \ [footMotionX; 0.0; 0.0]).';
+            end
+            meas.jointVelocity = qdot;
+            meas.wheelSpeed(:) = (truthVx + footMotionX) / p.wheelRadius;
+            est = initFrameEstimator3D(p);
+            est.calibrated = true;
+            est.biasA = p.imuAccelBias;
+            est.biasG = p.imuGyroBias;
+            dt = 0.001;
+            for k = 1:500
+                est = updateFrameEstimator3D(est, meas, dt, p);
+            end
+            testCase.verifyEqual(est.vx, truthVx, AbsTol=0.03);
+        end
+
+        function testWheelOdometrySubtractsPitchRateMotion(testCase)
+            p = tachikoma3DParams();
+            meas = syntheticContactMeasurement3D(p, 0.31, zeros(3, 1), true(4, 1));
+            pitchRate = 0.40;
+            truthVx = 0.30;
+            meas.imuGyro = [0.0; -pitchRate; 0.0] + p.imuGyroBias;
+            leg = jointToLeg3D(meas.jointPosition, zeros(4, 3), p.skeleton.geometry.thighLength);
+            legRel = leg.position + p.skeleton.geometry.hipPositions;
+            rotationalX = pitchRate * abs(legRel(:, 3));
+            meas.wheelSpeed = (truthVx + rotationalX) / p.wheelRadius;
+            est = initFrameEstimator3D(p);
+            est.calibrated = true;
+            est.biasA = p.imuAccelBias;
+            est.biasG = p.imuGyroBias;
+            est.velocity(1) = truthVx;
+            dt = 0.001;
+            for k = 1:20
+                est = updateFrameEstimator3D(est, meas, dt, p);
+            end
+            testCase.verifyEqual(est.vx, truthVx, AbsTol=0.005);
+        end
+
         function testVectorWrapperRoundTrip(testCase)
             p = tachikoma3DParams();
             meas = syntheticContactMeasurement3D(p, 0.31, zeros(3, 1), true(4, 1));

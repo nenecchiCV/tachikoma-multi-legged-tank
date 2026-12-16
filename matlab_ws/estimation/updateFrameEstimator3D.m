@@ -11,9 +11,14 @@ end
 % Initial bias calibration while the vehicle is intentionally stationary.
 if ~est.calibrated
     expectedAccel = [0.0; 0.0; p.g];
-    alphaCal = min(1, dt / 0.05);
-    est.biasA = est.biasA + alphaCal * ((meas.imuAccel - expectedAccel) - est.biasA);
-    est.biasG = est.biasG + alphaCal * (meas.imuGyro - est.biasG);
+    stationaryMeas = norm(meas.imuGyro) < 0.05 && ...
+        abs(meas.imuAccel(3) - p.g) < 0.6 && ...
+        abs(meas.imuAccel(1)) < 0.5 && abs(meas.imuAccel(2)) < 0.5;
+    if stationaryMeas
+        alphaCal = min(1, dt / 0.05);
+        est.biasA = est.biasA + alphaCal * ((meas.imuAccel - expectedAccel) - est.biasA);
+        est.biasG = est.biasG + alphaCal * (meas.imuGyro - est.biasG);
+    end
     est.calibTime = est.calibTime + dt;
     if est.calibTime >= 0.25
         est.calibrated = true;
@@ -32,9 +37,9 @@ est.jointPositionFiltered = est.jointPositionFiltered + ...
 est.jointVelocityFiltered = est.jointVelocityFiltered + ...
     (meas.jointVelocity - est.jointVelocityFiltered) * dt / (tauRate + dt);
 est.jointPosition = est.jointPositionFiltered;
-est.jointVelocity = est.jointVelocityFiltered;
+est.jointVelocity = meas.jointVelocity;
 
-leg = jointToLeg3D(est.jointPositionFiltered, est.jointVelocityFiltered, ...
+leg = jointToLeg3D(est.jointPositionFiltered, meas.jointVelocity, ...
     p.skeleton.geometry.thighLength);
 hipPositions = p.skeleton.geometry.hipPositions;
 est.legRel = leg.position + hipPositions;
@@ -53,6 +58,9 @@ est.meanLenRate = mean(est.legLenRate);
 % IMU strapdown prediction.
 R = eulerToRotationMatrix3D(est.euler);
 accWorld = R * fb - [0.0; 0.0; p.g];
+if any(meas.footNormalForce(:) > 1.5 * p.contactThreshold)
+    accWorld = accWorld * p.contactAccelTrust;
+end
 est.velocity = est.velocity + accWorld * dt;
 est.position = est.position + est.velocity * dt;
 R = propagateRotationBodyRate(R, gyro, dt);
@@ -104,6 +112,7 @@ est.stepKnown = est.stepConfidence >= 3 && isfinite(est.stepDist);
 R = eulerToRotationMatrix3D(est.euler);
 footRelWorld = zeros(4, 3);
 groundHeight = zeros(4, 1);
+footStepDistances = inf(4, 1);
 for i = 1:4
     relW = (R * est.legRel(i, :).').';
     footRelWorld(i, :) = relW;
@@ -112,6 +121,7 @@ for i = 1:4
     if est.stepKnown && isfinite(est.stepDist)
         footStepDist = est.stepDist + p.stepSensorX - footRelX;
     end
+    footStepDistances(i) = footStepDist;
     if est.stepKnown && footStepDist < -0.015
         groundHeight(i) = est.stepHeight;
     end
@@ -121,7 +131,9 @@ end
 zResSum = 0.0;
 zCount = 0;
 for i = 1:4
-    if est.contact(i)
+    strongContact = est.contact(i) && meas.footNormalForce(i) > 1.5 * p.contactThreshold;
+    edgeAmbiguous = est.stepKnown && abs(footStepDistances(i)) < p.stepEdgeMargin;
+    if strongContact && ~edgeAmbiguous
         zMeas = groundHeight(i) - footRelWorld(i, 3);
         zResSum = zResSum + (zMeas - est.position(3));
         zCount = zCount + 1;
@@ -130,7 +142,7 @@ end
 if zCount > 0
     zRes = zResSum / zCount;
     est.position(3) = est.position(3) + 30.0 * zRes * dt;
-    est.velocity(3) = est.velocity(3) + 7.0 * zRes * dt;
+    est.velocity(3) = est.velocity(3) + p.contactHeightVelocityCorrectionGain * zRes * dt;
     est.heightResidual = zRes;
 else
     est.heightResidual = 0.0;
@@ -161,7 +173,7 @@ if vCount > 0
     vResBody = R.' * vRes;
     vResBody(1) = 0.0;
     vRes = R * vResBody;
-    est.velocity = est.velocity + 3.0 * vRes * dt;
+    est.velocity = est.velocity + p.contactVelocityCorrectionGain * vRes * dt;
     est.velocityResidual = vRes;
 else
     est.velocityResidual = zeros(3, 1);
@@ -201,15 +213,19 @@ R = eulerToRotationMatrix3D(est.euler);
 vBody = R.' * est.velocity;
 forwardResSum = 0.0;
 forwardCount = 0;
+legOdometry = jointToLeg3D(est.jointPositionFiltered, meas.jointVelocity, ...
+    p.skeleton.geometry.thighLength);
 for i = 1:4
-    if est.contact(i) && isfinite(meas.wheelSpeed(i))
-        forwardMeas = p.wheelRadius * meas.wheelSpeed(i);
+    strongContact = est.contact(i) && meas.footNormalForce(i) > 1.5 * p.contactThreshold;
+    if strongContact && isfinite(meas.wheelSpeed(i))
+        footMotionBody = legOdometry.velocity(i, :).' + cross(gyro, est.legRel(i, :).');
+        forwardMeas = p.wheelRadius * meas.wheelSpeed(i) - footMotionBody(1);
         forwardResSum = forwardResSum + (forwardMeas - vBody(1));
         forwardCount = forwardCount + 1;
     end
 end
 if forwardCount > 0
-    vBody(1) = vBody(1) + 8.0 * (forwardResSum / forwardCount) * dt;
+    vBody(1) = vBody(1) + p.wheelOdometryCorrectionGain * (forwardResSum / forwardCount) * dt;
     vBody(2) = vBody(2) - 1.0 * vBody(2) * dt;
     est.velocity = R * vBody;
 end
