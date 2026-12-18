@@ -14,6 +14,7 @@ rootDir = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(rootDir, 'plant'));
 addpath(fullfile(rootDir, 'plant', 'actuator'));
 addpath(fullfile(rootDir, 'plant', 'contact'));
+addpath(fullfile(rootDir, 'simulink'));
 if nargin < 2 || isempty(outputDir)
     outputDir = fullfile(rootDir, 'simulink', 'multibody');
 end
@@ -36,7 +37,7 @@ if isfile(libraryPath)
 end
 
 new_system(modelName, 'Library');
-set_param(modelName, 'Lock', 'off');
+set_param(modelName, 'Lock', 'off', 'PreLoadFcn', 'tachikomaScenarioDefaults');
 open_system(modelName);
 
 skeleton = tachikomaSkeletonParams();
@@ -94,7 +95,7 @@ end
 hipAlign = addTransform(sys, 'hip joint frame alignment', [120 90 170 135], [0, 0, 0], S);
 connectPhysical(sys, 'base frame', 'RConn', 1, hipAlign, 'LConn', 1);
 hipMass = addSmBlock(sys, 'sm_lib/Body Elements/Inertia', 'hip cluster mass', [210 80 270 125]);
-set_param(hipMass, 'InertiaType', 'PointMass', 'Mass', num2str(lm.hipCluster, 15));
+set_param(hipMass, 'InertiaType', 'PointMass', 'Mass', sprintf('tachikomaMassScale*%.15g', lm.hipCluster));
 connectPhysical(sys, hipAlign, 'RConn', 1, hipMass, 'RConn', 1);
 
 hipJoint = addUniversal(sys, 'hip roll pitch joint', [300 80 370 140], q1, jointLimit);
@@ -104,7 +105,7 @@ thighCenter = addTransform(sys, 'thigh center offset', [430 70 480 110], [0, 0, 
 connectPhysical(sys, hipJoint, 'RConn', 1, thighCenter, 'LConn', 1);
 thigh = addSmBlock(sys, 'sm_lib/Body Elements/Brick Solid', 'thigh link', [520 65 580 115]);
 set_param(thigh, 'BrickDimensions', mat2str([0.036, 0.036, g.thighLength], 15), ...
-    'BasedOnType', 'Mass', 'Mass', num2str(lm.thigh, 15), ...
+    'BasedOnType', 'Mass', 'Mass', sprintf('tachikomaMassScale*%.15g', lm.thigh), ...
     'GraphicDiffuseColor', '[0.20 0.65 0.35]');
 connectPhysical(sys, thighCenter, 'RConn', 1, thigh, 'RConn', 1);
 
@@ -119,7 +120,7 @@ shinCenter = addTransform(sys, 'shin center offset', [720 125 770 165], [0.5 * g
 connectPhysical(sys, kneeJoint, 'RConn', 1, shinCenter, 'LConn', 1);
 shin = addSmBlock(sys, 'sm_lib/Body Elements/Brick Solid', 'shin link', [810 120 870 170]);
 set_param(shin, 'BrickDimensions', mat2str([g.shinLength, 0.030, 0.030], 15), ...
-    'BasedOnType', 'Mass', 'Mass', num2str(lm.shin, 15), ...
+    'BasedOnType', 'Mass', 'Mass', sprintf('tachikomaMassScale*%.15g', lm.shin), ...
     'GraphicDiffuseColor', '[0.15 0.55 0.30]');
 connectPhysical(sys, shinCenter, 'RConn', 1, shin, 'RConn', 1);
 
@@ -130,7 +131,7 @@ connectPhysical(sys, shinEnd, 'RConn', 1, wheelJoint, 'LConn', 1);
 wheel = addSmBlock(sys, 'sm_lib/Body Elements/Cylindrical Solid', 'wheel unit', [910 185 970 245]);
 set_param(wheel, 'CylinderRadius', num2str(g.wheelRadius, 15), ...
     'CylinderLength', num2str(g.wheelWidth, 15), ...
-    'BasedOnType', 'Mass', 'Mass', num2str(lm.wheelUnit, 15), ...
+    'BasedOnType', 'Mass', 'Mass', sprintf('tachikomaMassScale*%.15g', lm.wheelUnit), ...
     'ExportEntireGeometry', 'on', 'GraphicDiffuseColor', '[0.08 0.08 0.08]');
 connectPhysical(sys, wheelJoint, 'RConn', 1, wheel, 'RConn', 1);
 % Contact geometry is a massless sphere of wheel radius, as in the planar
@@ -168,24 +169,24 @@ set_param(wheelOmegaSensor, 'MeasurementFrame', 'World', 'SenseOmega', 'on');
 connectPhysical(sys, 'world frame', 'RConn', 1, wheelOmegaSensor, 'LConn', 1);
 connectPhysical(sys, wheelJoint, 'RConn', 1, wheelOmegaSensor, 'RConn', 1);
 
-% Actuator subsystems. Wheel actuators use the faster GIM6010-8 variant.
+% Actuator subsystems. Wheel actuators use the selected hub-drive variant.
 actRoll = addActuator3D(sys, 'hip roll actuator', [130 500 220 570]);
 actPitch = addActuator3D(sys, 'hip pitch actuator', [130 590 220 660]);
 actKnee = addActuator3D(sys, 'knee actuator', [130 680 220 750]);
-actWheel = addActuator3D(sys, 'wheel actuator', [130 770 220 840], 'GIM6010-8');
+actWheel = addActuator3D(sys, 'wheel actuator', [130 770 220 840], 'tachikomaWheelActuatorVariant');
 actuators = {actRoll, actPitch, actKnee, actWheel};
 for k = 1:4
     add_line(sys, sprintf('%s/1', inNames{k}), sprintf('%s/1', get_param(actuators{k}, 'Name')), 'autorouting', 'on');
 end
 
 % Joint-rate feedback and coordinate conversion for the parallel knee drive.
-rxPos = addPsOut(sys, hipJoint, 2, 'hip roll encoder position', 'rad', [450 500 500 525]);
-rxVel = addPsOut(sys, hipJoint, 3, 'hip roll encoder velocity', 'rad/s', [450 540 500 565]);
-ryPos = addPsOut(sys, hipJoint, 4, 'hip pitch encoder position', 'rad', [450 580 500 605]);
-ryVel = addPsOut(sys, hipJoint, 5, 'hip pitch encoder velocity', 'rad/s', [450 620 500 645]);
-kneePos = addPsOut(sys, kneeJoint, 2, 'knee relative encoder position', 'rad', [700 500 750 525]);
-kneeVel = addPsOut(sys, kneeJoint, 3, 'knee relative encoder velocity', 'rad/s', [700 540 750 565]);
-wheelVel = addPsOut(sys, wheelJoint, 3, 'wheel relative encoder velocity', 'rad/s', [700 580 750 605]);
+addPsOut(sys, hipJoint, 2, 'hip roll encoder position', 'rad', [450 500 500 525]);
+addPsOut(sys, hipJoint, 3, 'hip roll encoder velocity', 'rad/s', [450 540 500 565]);
+addPsOut(sys, hipJoint, 4, 'hip pitch encoder position', 'rad', [450 580 500 605]);
+addPsOut(sys, hipJoint, 5, 'hip pitch encoder velocity', 'rad/s', [450 620 500 645]);
+addPsOut(sys, kneeJoint, 2, 'knee relative encoder position', 'rad', [700 500 750 525]);
+addPsOut(sys, kneeJoint, 3, 'knee relative encoder velocity', 'rad/s', [700 540 750 565]);
+addPsOut(sys, wheelJoint, 3, 'wheel relative encoder velocity', 'rad/s', [700 580 750 605]);
 
 add_block('simulink/Math Operations/Sum', [sys '/knee absolute speed'], 'Inputs', '++', ...
     'Position', [790 610 810 645]);
@@ -217,15 +218,15 @@ connectTorque3D(sys, 'wheel physical torque sign', wheelJoint, 2, 'wheel torque 
 
 % Flat raw leg vector. Vector-valued sensor inputs occupy one mux port but
 % expand to three elements each, giving exactly the documented 40 elements.
-sensorMux = add_block('simulink/Signal Routing/Mux', [sys '/leg raw sensor mux'], ...
+add_block('simulink/Signal Routing/Mux', [sys '/leg raw sensor mux'], ...
     'Inputs', '26', 'Position', [1140 500 1160 760]);
-footPosOut = addPsOut(sys, footPosSensor, 2, 'foot position vector', 'm', [850 310 900 335]);
-footVelOut = addPsOut(sys, footVelSensor, 2, 'foot velocity vector', 'm/s', [850 380 900 405]);
-wheelOmegaOut = addPsOut(sys, wheelOmegaSensor, 2, 'wheel angular velocity vector', 'rad/s', [850 450 900 475]);
-lowerNormalOut = addPsOut(sys, lowerContact, 2, 'lower normal force vector', 'N', [1030 320 1080 345]);
-stepNormalOut = addPsOut(sys, stepContact, 2, 'step normal force vector', 'N', [1030 360 1080 385]);
-lowerFrictionOut = addPsOut(sys, lowerContact, 3, 'lower friction force vector', 'N', [1030 400 1080 425]);
-stepFrictionOut = addPsOut(sys, stepContact, 3, 'step friction force vector', 'N', [1030 440 1080 465]);
+addPsOut(sys, footPosSensor, 2, 'foot position vector', 'm', [850 310 900 335]);
+addPsOut(sys, footVelSensor, 2, 'foot velocity vector', 'm/s', [850 380 900 405]);
+addPsOut(sys, wheelOmegaSensor, 2, 'wheel angular velocity vector', 'rad/s', [850 450 900 475]);
+addPsOut(sys, lowerContact, 2, 'lower normal force vector', 'N', [1030 320 1080 345]);
+addPsOut(sys, stepContact, 2, 'step normal force vector', 'N', [1030 360 1080 385]);
+addPsOut(sys, lowerContact, 3, 'lower friction force vector', 'N', [1030 400 1080 425]);
+addPsOut(sys, stepContact, 3, 'step friction force vector', 'N', [1030 440 1080 465]);
 
 muxSources = { ...
     'hip roll encoder position', 'hip pitch encoder position', 'knee relative encoder position', ...
@@ -345,18 +346,18 @@ end
 set_param(blk, 'NormalForceType', 'SmoothSpringDamper', ...
     'NormalStiffness', num2str(stiffness, 15), 'NormalDamping', num2str(damping, 15), ...
     'NormalTransitionRegionWidth', num2str(transition, 15), ...
-    'FrictionType', 'SmoothStickSlip', 'CoefficientOfStaticFriction', num2str(contact.muStatic, 15), ...
-    'CoefficientOfDynamicFriction', num2str(contact.muDynamic, 15), ...
+    'FrictionType', 'SmoothStickSlip', 'CoefficientOfStaticFriction', 'tachikomaContactMuStatic', ...
+    'CoefficientOfDynamicFriction', 'tachikomaContactMuDynamic', ...
     'FrictionalCriticalVelocity', num2str(contact.frictionCriticalVelocity, 15), ...
     'SensingForceTorqueDirection', 'BaseOnFollower', 'SensingForceTorqueResolutionFrame', 'BaseFrame', ...
     'SenseNormalForce', 'on', 'SenseFrictionalForce', 'on');
 end
 
-function blk = addActuator3D(parent, name, position, variant)
+function blk = addActuator3D(parent, name, position, variantExpression)
 blk = add_block('tachikoma_qdd_actuator_library/QDD Actuator', [parent '/' name], 'Position', position);
-if nargin >= 4 && ~isempty(variant)
+if nargin >= 4 && ~isempty(variantExpression)
     set_param(blk, 'LinkStatus', 'none');
-    set_param([getfullname(blk) '/variant 1=A4 2=A2'], 'Value', '2');
+    set_param([getfullname(blk) '/variant 1=A4 2=A2 3=GM 4=RM'], 'Value', variantExpression);
 end
 end
 

@@ -164,7 +164,7 @@ phase.actuatorTorque = actT;
 phase.actuatorPower = actP;
 phase.jointSpeed = actuatorSpeedFromRaw3D(result, N);
 phase.actuatorTorqueLimit = actuatorTorqueLimitFromRaw3D(result, N);
-phase.actuatorMotorTorque = actuatorMotorTorqueFromOutput3D(actT, phase.jointSpeed);
+phase.actuatorMotorTorque = actuatorMotorTorqueFromOutput3D(actT, phase.jointSpeed, result);
 phase.actuatorTorqueCmd = actuatorTorqueCommandAtTimes3D(result, t);
 
 phase.finishReached = ~isempty(idxFinish);
@@ -229,23 +229,50 @@ if isfield(result, 'sensRaw') && size(result.sensRaw, 2) >= N
 end
 end
 
-function motorTorque = actuatorMotorTorqueFromOutput3D(outputTorque, jointSpeed)
+function motorTorque = actuatorMotorTorqueFromOutput3D(outputTorque, jointSpeed, result)
 %ACTUATORMOTORTORQUEFROMOUTPUT3D Reconstruct pre-friction actuator torque.
-%   qddActuatorStep forms output torque as state torque minus Coulomb and
-%   viscous loss. The envelope limits the pre-friction state torque, so add
-%   the loss back for envelope assessment. Hip and knee channels use A-4 and
-%   the wheel channel uses A-2; their present loss coefficients are equal,
-%   but the channel mapping is kept explicit.
-pA4 = qddActuatorParams('GIM8108-8');
-pA2 = qddActuatorParams('GIM6010-8');
-channelParams = [pA4, pA4, pA4, pA2];
+%   qddActuatorStep forms output torque as state torque minus scaled Coulomb
+%   and viscous loss. The envelope limits the pre-friction state torque, so
+%   add the scenario-scaled loss back for envelope assessment.
+[channelParams, frictionScales] = actuatorChannelSpec3D(result);
 motorTorque = nan(size(outputTorque));
 for joint = 1:4
     ap = channelParams(joint);
     speed = squeeze(jointSpeed(:, joint, :));
-    loss = ap.coulombFriction * tanh(speed / 0.02) + ap.viscousFriction * speed;
+    loss = frictionScales(joint) * (ap.coulombFriction * tanh(speed / 0.02) + ap.viscousFriction * speed);
     motorTorque(:, joint, :) = squeeze(outputTorque(:, joint, :)) + loss;
 end
+end
+
+function [channelParams, frictionScales] = actuatorChannelSpec3D(result)
+%ACTUATORCHANNELSPEC3D Resolve scenario actuator variants and loss scaling.
+legVariant = 1.0;
+wheelVariant = 4.0;
+frictionScale = 1.0;
+wheelFrictionScale = 1.0;
+if isfield(result, 'scenarioVariables') && isstruct(result.scenarioVariables)
+    sv = result.scenarioVariables;
+    if isfield(sv, 'tachikomaLegActuatorVariant'), legVariant = sv.tachikomaLegActuatorVariant; end
+    if isfield(sv, 'tachikomaWheelActuatorVariant'), wheelVariant = sv.tachikomaWheelActuatorVariant; end
+    if isfield(sv, 'tachikomaActuatorFrictionScale'), frictionScale = sv.tachikomaActuatorFrictionScale; end
+    if isfield(sv, 'tachikomaWheelActuatorFrictionScale'), wheelFrictionScale = sv.tachikomaWheelActuatorFrictionScale; end
+end
+if legVariant == 2
+    pLeg = qddActuatorParams('GIM6010-8');
+else
+    pLeg = qddActuatorParams('GIM8108-8');
+end
+if wheelVariant == 3
+    pWheel = qddActuatorParams('GM3506-2Hub');
+elseif wheelVariant == 2
+    pWheel = qddActuatorParams('GIM6010-8');
+elseif wheelVariant == 1
+    pWheel = qddActuatorParams('GIM8108-8');
+else
+    pWheel = qddActuatorParams('RepeatMax24-27Hub');
+end
+channelParams = [pLeg, pLeg, pLeg, pWheel];
+frictionScales = [frictionScale, frictionScale, frictionScale, frictionScale * wheelFrictionScale];
 end
 
 function cmd = actuatorTorqueCommandAtTimes3D(result, t)

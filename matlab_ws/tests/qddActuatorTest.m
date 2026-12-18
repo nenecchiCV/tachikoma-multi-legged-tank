@@ -47,6 +47,22 @@ classdef qddActuatorTest < matlab.unittest.TestCase
             testCase.verifyLessThan(withLegs.massPerLeg, ideal.massPerLeg);
             testCase.verifyGreaterThan(withLegs.massPerLeg, ideal.massPerLeg - 0.28);
         end
+        function testWheelHubSelectionForFR01(testCase)
+            wheelRadius = 0.03;
+            wheelSpeedAt2ms = 2.0 / wheelRadius;
+            repeatMax = qddActuatorParams('RepeatMax24-27Hub');
+            gm3506 = qddActuatorParams('GM3506-2Hub');
+            repeatSurfaceSpeed = repeatMax.noLoadSpeedRpm * pi * 2 * wheelRadius / 60;
+            repeatLoss = repeatMax.coulombFriction * tanh(wheelSpeedAt2ms / 0.02) + ...
+                repeatMax.viscousFriction * wheelSpeedAt2ms;
+            gmLoss = gm3506.coulombFriction * tanh(wheelSpeedAt2ms / 0.02) + ...
+                gm3506.viscousFriction * wheelSpeedAt2ms;
+            testCase.verifyGreaterThan(repeatSurfaceSpeed * repeatMax.voltageDerating, 2.0);
+            testCase.verifyGreaterThan(qddTorqueEnvelope(repeatMax, wheelSpeedAt2ms), 0.44);
+            testCase.verifyGreaterThan(repeatMax.continuousTorque - repeatLoss, 0.22);
+            testCase.verifyLessThan(gm3506.continuousTorque - gmLoss, 0.22);
+            testCase.verifyLessThanOrEqual(repeatMax.mass, 0.085);
+        end
         function testJumpEnvelopeEstimate(testCase)
             a4 = estimateJumpHeightEnvelope('GIM8108-8', false);
             a2 = estimateJumpHeightEnvelope('GIM6010-8', false);

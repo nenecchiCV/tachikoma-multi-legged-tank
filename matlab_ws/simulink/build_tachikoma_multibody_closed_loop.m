@@ -21,7 +21,8 @@ if bdIsLoaded(modelName), close_system(modelName,0); end
 modelPath = fullfile(rootDir,'simulink',[modelName '.slx']);
 if isfile(modelPath), delete(modelPath); end
 new_system(modelName); open_system(modelName);
-set_param(modelName,'SolverType','Variable-step','Solver','ode23t','MaxStep','5e-4','RelTol','1e-5','StopTime','6.0');
+set_param(modelName,'SolverType','Variable-step','Solver','ode23t','MaxStep','5e-4','RelTol','1e-5','StopTime','6.0', ...
+    'PreLoadFcn','defineTachikomaBuses(); tachikomaScenarioDefaults();');
 
 p = tachikomaFrameParams(); cp = tachikomaControllerParams();
 est0 = initFrameEstimator(p); ctrl0 = initFrameController(cp); dt = 0.0005;

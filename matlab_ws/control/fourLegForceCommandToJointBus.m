@@ -19,7 +19,16 @@ conversion = legCommandToJointTorque3D(forceCmd.extensionForce, ...
     forceCmd.horizontalForce, forceCmd.lateralForce, forceCmd.wheelForce, ...
     jointPosition, euler, linkLength, wheelRadius);
 
-widthTorque = -cp.hipRollKp * jointPosition(:, 1) - cp.hipRollKd * jointVelocity(:, 1);
+nLeg = size(jointPosition, 1);
+hipRollAngleRef = zeros(nLeg, 1);
+if isfield(forceCmd, 'hipRollAngleRef')
+    if isscalar(forceCmd.hipRollAngleRef)
+        hipRollAngleRef = forceCmd.hipRollAngleRef * ones(nLeg, 1);
+    else
+        hipRollAngleRef = forceCmd.hipRollAngleRef(:);
+    end
+end
+widthTorque = -cp.hipRollKp * (jointPosition(:, 1) - hipRollAngleRef) - cp.hipRollKd * jointVelocity(:, 1);
 widthTorque = min(max(widthTorque, -cp.hipRollTorqueMax), cp.hipRollTorqueMax);
 
 cmd = struct();

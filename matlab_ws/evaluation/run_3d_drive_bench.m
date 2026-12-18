@@ -14,10 +14,17 @@ if ~isfield(overrides, 'triggerDist')
     overrides.triggerDist = -1.0;
 end
 
-cleanupObj = onCleanup(@() tachikomaControllerParamOverrides([]));
-tachikomaControllerParamOverrides(overrides);
-result = run_tachikoma_3d_mb(seed, tEnd);
-tachikomaControllerParamOverrides([]);
+% Flat-ground cruise uses drive-specific pitch/traction calibration. The
+% values travel in the scenario controller vector, so seeds are reproducible
+% without touching the persistent experiment override store or the jump
+% production defaults.
+scenario = struct('triggerDist', -1.0, 'pitchKd', 5.0, ...
+    'wheelFrictionFFGain', 0.85, 'wheelPitchMomentFF', 1.0);
+names = fieldnames(overrides);
+for k = 1:numel(names)
+    scenario.(names{k}) = overrides.(names{k});
+end
+result = run_tachikoma_3d_mb(seed, tEnd, scenario);
 
 metrics = evaluate_3d_drive_bench(result);
 [diag, T] = diagnose_3d_drive_trace(result, (0.24:0.02:min(2.0, tEnd)).');

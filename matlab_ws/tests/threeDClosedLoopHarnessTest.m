@@ -20,8 +20,10 @@ classdef threeDClosedLoopHarnessTest < matlab.unittest.TestCase
             testCase.verifyEqual(cp.vLandFinal, 0.0, AbsTol=1e-12);
             testCase.verifyEqual(cp.landSpeedHoldTime, 0.60, AbsTol=1e-12);
             testCase.verifyEqual(cp.landAirExtendLen, 0.34, AbsTol=1e-12);
-            testCase.verifyEqual(cp.rollKp, 35.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.rollKp, 70.0, AbsTol=1e-12);
             testCase.verifyEqual(cp.hipRollKp, 6.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.hipRollLateralVelocityGain, 2.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.hipRollAngleRefMax, 0.20, AbsTol=1e-12);
             testCase.verifyEqual(cp.yawKp, 2.0, AbsTol=1e-12);
         end
 

@@ -47,7 +47,8 @@ set_param(modelName, ...
     'Solver', 'ode23t', ...
     'MaxStep', num2str(contact.maxStep), ...
     'RelTol', num2str(contact.relativeTolerance), ...
-    'StopTime', '2.0');
+    'StopTime', '2.0', ...
+    'PreLoadFcn', 'defineTachikomaBuses(); tachikomaScenarioDefaults();');
 
 g = skeleton.geometry;
 lm = skeleton.legMasses;
@@ -135,17 +136,17 @@ set_param(upperStep, ...
 connectPhysical(modelName, upperXform, 'RConn', 1, upperStep, 'RConn', 1);
 
 % Command bus input and pair averaging.
-uIn = add_block('simulink/Sources/In1', [modelName '/u'], ...
+add_block('simulink/Sources/In1', [modelName '/u'], ...
     'OutDataTypeStr', 'Bus: TachikomaCommandBus', ...
     'UseBusObject', 'on', 'BusObject', 'TachikomaCommandBus', ...
     'Position', [40 50 70 70]);
-busSel = add_block('simulink/Signal Routing/Bus Selector', [modelName '/command bus select'], ...
+add_block('simulink/Signal Routing/Bus Selector', [modelName '/command bus select'], ...
     'OutputSignals', 'hipPitchTorqueCmd,kneeTorqueCmd,wheelTorqueCmd', ...
     'Position', [110 35 150 85]);
-cmdMux = add_block('simulink/Signal Routing/Mux', [modelName '/command vector mux'], ...
+add_block('simulink/Signal Routing/Mux', [modelName '/command vector mux'], ...
     'Inputs', '3', 'Position', [190 35 205 85]);
-pairCmd = addInterpreted(modelName, 'pair command average', 'slPlanarPairCommand', 6, [245 35 325 85]);
-cmdDemux = add_block('simulink/Signal Routing/Demux', [modelName '/pair command demux'], ...
+addInterpreted(modelName, 'pair command average', 'slPlanarPairCommand', 6, [245 35 325 85]);
+add_block('simulink/Signal Routing/Demux', [modelName '/pair command demux'], ...
     'Outputs', '6', 'Position', [360 35 380 115]);
 add_line(modelName, 'u/1', 'command bus select/1', 'autorouting', 'on');
 add_line(modelName, 'command bus select/1', 'command vector mux/1', 'autorouting', 'on');
@@ -163,25 +164,24 @@ legs.rear = buildLeg(modelName, bodyJoint, world, lowerFloor, upperStep, ...
 
 % Actuators. pair command demux order: frontHip, rearHip, frontKnee,
 % rearKnee, frontWheel, rearWheel.
-act = struct();
-act.frontHip = addActuator(modelName, 'frontHip actuator', [520 705 610 785]);
-act.rearHip = addActuator(modelName, 'rearHip actuator', [520 1055 610 1135]);
-act.frontKnee = addActuator(modelName, 'frontKnee actuator', [520 805 610 885]);
-act.rearKnee = addActuator(modelName, 'rearKnee actuator', [520 1155 610 1235]);
-act.frontWheel = addActuator(modelName, 'frontWheel actuator', [520 905 610 985], 'GIM6010-8');
-act.rearWheel = addActuator(modelName, 'rearWheel actuator', [520 1255 610 1335], 'GIM6010-8');
+addActuator(modelName, 'frontHip actuator', [520 705 610 785]);
+addActuator(modelName, 'rearHip actuator', [520 1055 610 1135]);
+addActuator(modelName, 'frontKnee actuator', [520 805 610 885]);
+addActuator(modelName, 'rearKnee actuator', [520 1155 610 1235]);
+addActuator(modelName, 'frontWheel actuator', [520 905 610 985], 'GIM6010-8');
+addActuator(modelName, 'rearWheel actuator', [520 1255 610 1335], 'GIM6010-8');
 actNames = {'frontHip','rearHip','frontKnee','rearKnee','frontWheel','rearWheel'};
 for k = 1:numel(actNames)
     add_line(modelName, sprintf('pair command demux/%d', k), [actNames{k} ' actuator/1'], 'autorouting', 'on');
 end
 
 % Joint-rate feedback. The knee actuator uses absolute shin rate q1dot+qrelDot.
-frontHipSpeed = addPsOut(modelName, legs.front.hipJoint, 3, 'front hip speed', 'rad/s', [680 680 720 705]);
-frontKneeRelSpeed = addPsOut(modelName, legs.front.kneeJoint, 3, 'front knee rel speed', 'rad/s', [680 730 720 755]);
-rearHipSpeed = addPsOut(modelName, legs.rear.hipJoint, 3, 'rear hip speed', 'rad/s', [680 1030 720 1055]);
-rearKneeRelSpeed = addPsOut(modelName, legs.rear.kneeJoint, 3, 'rear knee rel speed', 'rad/s', [680 1080 720 1105]);
-frontWheelSpeed = addPsOut(modelName, legs.front.wheelJoint, 3, 'front wheel speed', 'rad/s', [680 880 720 905]);
-rearWheelSpeed = addPsOut(modelName, legs.rear.wheelJoint, 3, 'rear wheel speed', 'rad/s', [680 1230 720 1255]);
+addPsOut(modelName, legs.front.hipJoint, 3, 'front hip speed', 'rad/s', [680 680 720 705]);
+addPsOut(modelName, legs.front.kneeJoint, 3, 'front knee rel speed', 'rad/s', [680 730 720 755]);
+addPsOut(modelName, legs.rear.hipJoint, 3, 'rear hip speed', 'rad/s', [680 1030 720 1055]);
+addPsOut(modelName, legs.rear.kneeJoint, 3, 'rear knee rel speed', 'rad/s', [680 1080 720 1105]);
+addPsOut(modelName, legs.front.wheelJoint, 3, 'front wheel speed', 'rad/s', [680 880 720 905]);
+addPsOut(modelName, legs.rear.wheelJoint, 3, 'rear wheel speed', 'rad/s', [680 1230 720 1255]);
 add_block('simulink/Math Operations/Sum', [modelName '/front knee absolute speed'], 'Inputs', '++', 'Position', [770 720 790 755]);
 add_block('simulink/Math Operations/Sum', [modelName '/rear knee absolute speed'], 'Inputs', '++', 'Position', [770 1070 790 1105]);
 add_line(modelName, 'front hip speed/1', 'front knee absolute speed/1', 'autorouting', 'on');
@@ -223,7 +223,7 @@ connectTorque(modelName, 'rear hip physical torque', legs.rear.hipJoint, 'rear h
 connectTorque(modelName, 'rearKnee pair torque', legs.rear.kneeJoint, 'rear knee torque ps', [880 1150 920 1175]);
 connectTorque(modelName, 'rear wheel physical torque', legs.rear.wheelJoint, 'rear wheel torque ps', [880 1250 920 1275]);
 
-sensorMux = add_block('simulink/Signal Routing/Mux', [modelName '/multibody sensor mux'], ...
+add_block('simulink/Signal Routing/Mux', [modelName '/multibody sensor mux'], ...
     'Inputs', '53', 'Position', [1110 250 1130 800]);
 
 % Body planar joint output order after F: px,vx,py,vy,qz,wz.
@@ -288,14 +288,14 @@ add_line(modelName, 'multibody sensor mux/1', 'sens/1', 'autorouting', 'on');
 
 % Truth bus z. The packing function emits one wide vector; the demux/reshape
 % chain restores the exact TachikomaTruthBus element dimensions.
-truthPack = addInterpreted(modelName, 'truth bus vector pack', 'slPackPlanarTruthVector', 113, [1210 560 1300 650]);
-truthDemux = add_block('simulink/Signal Routing/Demux', [modelName '/truth element demux'], ...
+addInterpreted(modelName, 'truth bus vector pack', 'slPackPlanarTruthVector', 113, [1210 560 1300 650]);
+add_block('simulink/Signal Routing/Demux', [modelName '/truth element demux'], ...
     'Outputs', '[3 4 3 3 12 12 4 12 12 16 16 16]', 'Position', [1340 500 1360 720]);
-truthBus = add_block('simulink/Signal Routing/Bus Creator', [modelName '/truth bus creator'], ...
+add_block('simulink/Signal Routing/Bus Creator', [modelName '/truth bus creator'], ...
     'Inputs', '12', 'OutDataTypeStr', 'Bus: TachikomaTruthBus', ...
     'UseBusObject', 'on', 'BusObject', 'TachikomaTruthBus', 'NonVirtualBus', 'on', ...
     'Position', [1560 500 1590 720]);
-zOut = add_block('simulink/Sinks/Out1', [modelName '/z'], ...
+add_block('simulink/Sinks/Out1', [modelName '/z'], ...
     'OutDataTypeStr', 'Bus: TachikomaTruthBus', 'UseBusObject', 'on', 'BusObject', 'TachikomaTruthBus', ...
     'Position', [1660 590 1690 610]);
 add_line(modelName, 'multibody sensor mux/1', 'truth bus vector pack/1', 'autorouting', 'on');
@@ -461,11 +461,11 @@ end
 function act = addActuator(modelName, name, position, variant)
 blk = add_block('tachikoma_qdd_actuator_library/QDD Actuator', [modelName '/' name], 'Position', position);
 if nargin >= 4 && ~isempty(variant)
-    % Wheel actuators trade torque for speed: GIM6010-8 (420 rpm) raises the
-    % wheel surface limit to ~1.3 m/s so the drive phase can approach the
-    % commanded cruise speed.
+    % The planar Stage-3 comparison bench intentionally retains the legacy
+    % GIM6010-8 wheel actuators so its G2 evidence remains comparable. The
+    % production 4-leg 3-D plant uses the selectable hub-drive variant instead.
     set_param(blk, 'LinkStatus', 'none');
-    set_param([getfullname(blk) '/variant 1=A4 2=A2'], 'Value', '2');
+    set_param([getfullname(blk) '/variant 1=A4 2=A2 3=GM 4=RM'], 'Value', '2');
 end
 act = struct('block', blk, 'name', name);
 end

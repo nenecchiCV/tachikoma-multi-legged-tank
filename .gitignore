@@ -22,3 +22,5 @@ tmp/
 /seed_validation_base167.mat
 /takeoff_*_random_sweep.mat
 /takeoff_random_sweep.mat
+# Stage 6 local metric caches (CSV/PNG evidence is committed)
+docs/plan/assets/*.mat
