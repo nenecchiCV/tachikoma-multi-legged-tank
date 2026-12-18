@@ -22,11 +22,13 @@ if ~isfile(plantPath)
 end
 load_system(plantPath);
 defineTachikomaBuses();
+tachikomaScenarioDefaults();
 if bdIsLoaded(modelName), close_system(modelName,0); end
 modelPath = fullfile(rootDir,'simulink',[modelName '.slx']);
 if isfile(modelPath), delete(modelPath); end
 new_system(modelName); open_system(modelName);
-set_param(modelName,'SolverType','Variable-step','Solver','ode23t','MaxStep','5e-4','RelTol','1e-5','StopTime','6.0');
+set_param(modelName,'SolverType','Variable-step','Solver','ode23t','MaxStep','5e-4','RelTol','1e-5','StopTime','6.0', ...
+    'PreLoadFcn','defineTachikomaBuses(); tachikomaScenarioDefaults();');
 
 p = tachikoma3DParams(); cp = tachikomaController4LegParams();
 est0 = initFrameEstimator3D(p); ctrl0 = initFrameController(cp); dt = 0.0005;
@@ -34,7 +36,8 @@ est0 = initFrameEstimator3D(p); ctrl0 = initFrameController(cp); dt = 0.0005;
 add_block('simulink/Ports & Subsystems/Model',[modelName '/3d multibody plant'], ...
     'ModelName','tachikoma_3d_mb_plant','Position',[620 160 760 270]);
 add_block('simulink/Sources/Clock',[modelName '/time'],'Position',[40 600 80 630]);
-add_block('simulink/Signal Routing/Mux',[modelName '/measurement source mux'],'Inputs','2','Position',[210 510 230 580]);
+add_block('simulink/Signal Routing/Mux',[modelName '/measurement source mux'],'Inputs','3','Position',[210 510 230 580]);
+add_block('simulink/Sources/Constant',[modelName '/measurement scenario vector'],'Value','tachikomaScenarioMeasurementVector','Position',[40 650 100 680]);
 addInterpreted(modelName,'multibody measurement conversion','sl3DMultibodyMeasurementVector',46,[290 510 390 580]);
 add_block('simulink/Discrete/Unit Delay',[modelName '/estimator state delay'], ...
     'InitialCondition',mat2str(slPackFrameEstimator3D(est0),15),'SampleTime',num2str(dt),'Position',[40 270 80 320]);
@@ -43,7 +46,8 @@ add_block('simulink/Discrete/Unit Delay',[modelName '/controller state delay'], 
 add_block('simulink/Discrete/Unit Delay',[modelName '/torque command delay'], ...
     'InitialCondition',mat2str(zeros(16,1),15),'SampleTime',num2str(dt),'Position',[40 110 80 170]);
 add_block('simulink/Signal Routing/Mux',[modelName '/estimator input mux'],'Inputs','2','Position',[210 260 230 340]);
-add_block('simulink/Signal Routing/Mux',[modelName '/controller input mux'],'Inputs','4','Position',[210 390 230 520]);
+add_block('simulink/Signal Routing/Mux',[modelName '/controller input mux'],'Inputs','5','Position',[210 390 230 520]);
+add_block('simulink/Sources/Constant',[modelName '/controller scenario vector'],'Value','tachikomaScenarioControllerVector','Position',[40 540 100 570]);
 addInterpreted(modelName,'Sensor-only 3D Estimator','slEstimator3DVector',99,[290 260 380 340]);
 addInterpreted(modelName,'4-leg Jump Controller (1 kHz)','slController4LegVector',52,[290 390 380 520]);
 add_block('simulink/Signal Routing/Demux',[modelName '/controller output demux'], ...
@@ -51,6 +55,7 @@ add_block('simulink/Signal Routing/Demux',[modelName '/controller output demux']
 
 add_line(modelName,'3d multibody plant/1','measurement source mux/1','autorouting','on');
 add_line(modelName,'time/1','measurement source mux/2','autorouting','on');
+add_line(modelName,'measurement scenario vector/1','measurement source mux/3','autorouting','on');
 add_line(modelName,'measurement source mux/1','multibody measurement conversion/1','autorouting','on');
 add_line(modelName,'estimator state delay/1','estimator input mux/1','autorouting','on');
 add_line(modelName,'multibody measurement conversion/1','estimator input mux/2','autorouting','on');
@@ -60,6 +65,7 @@ add_line(modelName,'controller state delay/1','controller input mux/1','autorout
 add_line(modelName,'Sensor-only 3D Estimator/1','controller input mux/2','autorouting','on');
 add_line(modelName,'torque command delay/1','controller input mux/3','autorouting','on');
 add_line(modelName,'time/1','controller input mux/4','autorouting','on');
+add_line(modelName,'controller scenario vector/1','controller input mux/5','autorouting','on');
 add_line(modelName,'controller input mux/1','4-leg Jump Controller (1 kHz)/1','autorouting','on');
 add_line(modelName,'4-leg Jump Controller (1 kHz)/1','controller output demux/1','autorouting','on');
 add_line(modelName,'controller output demux/1','controller state delay/1','autorouting','on');

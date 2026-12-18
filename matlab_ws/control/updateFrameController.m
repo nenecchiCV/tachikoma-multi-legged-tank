@@ -69,8 +69,40 @@ azMax = cp.azMaxDrive;
 switch ctrl.mode
     case cp.modeDrive
         zRef = zNominal;
+        if isfield(cp, 'driveHeight') && cp.driveHeight > 0.0
+            rampTime = 1.0;
+            if isfield(cp, 'driveHeightRampTime') && cp.driveHeightRampTime > 0.0
+                rampTime = cp.driveHeightRampTime;
+            end
+            sHeight = min(max(ctrl.tMode / rampTime, 0), 1);
+            heightBlend = 0.5 * (1 - cos(pi * sHeight));
+            zRef = zNominal + (cp.driveHeight - zNominal) * heightBlend;
+        end
         if est.calibrated
             vDesTarget = cp.vDrive;
+            if isfield(cp, 'driveProfileEnable') && cp.driveProfileEnable
+                % Profile times are measured from completion of the fixed
+                % 0.25 s estimator calibration. Hold the end values outside
+                % the four-point profile instead of linearly extrapolating.
+                tau = max(0.0, ctrl.tMode - 0.25);
+                tp = cp.driveProfileTime(:);
+                vp = cp.driveProfileSpeed(:);
+                if tau <= tp(1)
+                    vDesTarget = vp(1);
+                elseif tau >= tp(end)
+                    vDesTarget = vp(end);
+                else
+                    segment = find(tau < tp(2:end), 1, 'first');
+                    if isempty(segment)
+                        vDesTarget = vp(end);
+                    else
+                        span = max(tp(segment + 1) - tp(segment), 1e-9);
+                        sProfile = min(max((tau - tp(segment)) / span, 0), 1);
+                        profileBlend = 0.5 * (1 - cos(pi * sProfile));
+                        vDesTarget = vp(segment) + (vp(segment + 1) - vp(segment)) * profileBlend;
+                    end
+                end
+            end
         else
             vDesTarget = 0.0;
         end
@@ -237,6 +269,28 @@ elseif ctrl.mode == cp.modeLand
         cp.landFootHoldRearMix * ctrl.relXLandRear;
     relXDesFront = frontHold * holdScale;
     relXDesRear = rearHold * holdScale;
+    if isfield(cp, 'useWorldAlignedLandFeet') && cp.useWorldAlignedLandFeet
+        alignX = -est.z * tan(est.theta);
+        alignX = min(max(alignX, -cp.stanceWorldAlignMax), cp.stanceWorldAlignMax);
+        relXDesFront = relXDesFront + alignX;
+        relXDesRear = relXDesRear + alignX;
+    end
+    if isfield(cp, 'landLenRecoverFootGain') && cp.landLenRecoverFootGain > 0.0 && ...
+            cp.landLenRecoverStart > 0.0
+        if isfield(est, 'legLenPairMin')
+            frontLen = est.legLenPairMin(1);
+            rearLen = est.legLenPairMin(2);
+        else
+            frontLen = est.len(1);
+            rearLen = est.len(2);
+        end
+        frontShortage = max(0.0, cp.landLenRecoverStart - frontLen);
+        rearShortage = max(0.0, cp.landLenRecoverStart - rearLen);
+        relXDesFront = relXDesFront + min(cp.landLenRecoverFootMax, ...
+            cp.landLenRecoverFootGain * frontShortage);
+        relXDesRear = relXDesRear + min(cp.landLenRecoverFootMax, ...
+            cp.landLenRecoverFootGain * rearShortage);
+    end
 elseif ctrl.mode == cp.modeCrouch || ctrl.mode == cp.modeBoost
     kpSwing = cp.swingKpStance;
     kdSwing = cp.swingKdStance;
@@ -252,6 +306,14 @@ else
     kdSwing = cp.swingKdStance;
     relXDesFront = 0.0;
     relXDesRear = 0.0;
+    if ctrl.mode == cp.modeDrive
+        if isfield(cp, 'driveFootOffsetFront')
+            relXDesFront = cp.driveFootOffsetFront;
+        end
+        if isfield(cp, 'driveFootOffsetRear')
+            relXDesRear = cp.driveFootOffsetRear;
+        end
+    end
     if cp.useWorldAlignedStanceFeet
         alignX = -est.z * tan(est.theta);
         alignX = min(max(alignX, -cp.stanceWorldAlignMax), cp.stanceWorldAlignMax);

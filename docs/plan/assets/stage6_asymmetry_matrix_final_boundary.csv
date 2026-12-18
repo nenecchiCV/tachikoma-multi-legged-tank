@@ -1,0 +1,7 @@
+group,cases,successes,maxPassMagnitude,minFailMagnitude
+baseline,1,1,0,NaN
+oblique_step,3,1,5,10
+initial_roll,6,2,6,1
+lateral_com_offset,5,2,0.005,0.01
+push_before_liftoff,7,1,1,2
+push_during_flight,7,1,1,2

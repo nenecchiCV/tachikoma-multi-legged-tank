@@ -1,4 +1,4 @@
-function dist = distributePairCommand4Leg(u, est, cp, flightLenTarget, horizontalPlan)
+function dist = distributePairCommand4Leg(u, est, cp, flightLenTarget, horizontalPlan, mode)
 %DISTRIBUTEPAIRCOMMAND4LEG Distribute front/rear pair commands to four legs.
 %   Pair sums are conserved exactly. Roll feedback changes only the left/right
 %   split of vertical force, while yaw feedback changes only the left/right
@@ -12,6 +12,9 @@ if nargin < 4
 end
 if nargin < 5
     horizontalPlan = [];
+end
+if nargin < 6
+    mode = cp.modeDrive;
 end
 if numel(u) ~= 6
     error('distributePairCommand4Leg:sizeMismatch', ...
@@ -40,7 +43,12 @@ requiredWheelDifference = yawMoment / max(hipY, 1e-6);
 deltaFw = pairShare .* requiredWheelDifference;
 deltaFw = min(max(deltaFw, -cp.yawForceBiasMax), cp.yawForceBiasMax);
 
-lateralRollTotal = cp.rollLateralKp * est.roll + cp.rollLateralKd * est.rollRate;
+lateralVelocityForce = 0.0;
+if isfield(cp, 'lateralVelocityDamping')
+    lateralVelocityForce = cp.lateralVelocityDamping * est.vy;
+end
+lateralRollTotal = cp.rollLateralKp * est.roll + cp.rollLateralKd * est.rollRate + ...
+    lateralVelocityForce;
 lateralRollTotal = min(max(lateralRollTotal, -cp.rollLateralForceMax), cp.rollLateralForceMax);
 
 P = zeros(4, 1);
@@ -77,8 +85,19 @@ for k = 1:2
         P(idx(1)) = P(idx(1)) + 0.5 * deltaP(k);
         P(idx(2)) = P(idx(2)) - 0.5 * deltaP(k);
     else
-        P(idx(1)) = 0.5 * pairP(k) + 0.5 * deltaP(k);
-        P(idx(2)) = 0.5 * pairP(k) - 0.5 * deltaP(k);
+        pairContacts = logical(est.contact(idx));
+        if sum(pairContacts) == 1
+            % During asymmetric landing the airborne half of a pair cannot
+            % transmit vertical force to the body. Put the pair support
+            % command on the loaded wheel instead of losing half the pitch/
+            % height authority in leg acceleration. Roll splitting resumes
+            % when both wheels of the pair are loaded.
+            P(idx(pairContacts)) = pairP(k);
+            P(idx(~pairContacts)) = 0.0;
+        else
+            P(idx(1)) = 0.5 * pairP(k) + 0.5 * deltaP(k);
+            P(idx(2)) = 0.5 * pairP(k) - 0.5 * deltaP(k);
+        end
     end
     if usePerLegHorizontal
         % Apply the linear foot-position feedback to each physical leg. The
@@ -107,7 +126,31 @@ for k = 1:2
     Fw(idx(2)) = 0.5 * pairFw(k) + 0.5 * deltaFw(k);
 end
 
-if ~usePerLegFlight && lateralRollTotal ~= 0.0
+if isfield(cp, 'wheelDrivenMask') && numel(cp.wheelDrivenMask) == 4 && ...
+        any(~cp.wheelDrivenMask(:))
+    % Passive wheels receive no traction command. Move their force share to
+    % the driven wheel on the same side so total traction and the yaw-moment
+    % split are preserved in the rear-drive comparison.
+    drivenMask = logical(cp.wheelDrivenMask(:));
+    for leg = 1:4
+        if drivenMask(leg) || Fw(leg) == 0.0
+            continue;
+        end
+        if leg <= 2 && drivenMask(leg + 2)
+            target = leg + 2;
+        elseif leg >= 3 && drivenMask(leg - 2)
+            target = leg - 2;
+        else
+            target = find(drivenMask, 1, 'first');
+        end
+        if ~isempty(target) && target > 0
+            Fw(target) = Fw(target) + Fw(leg);
+            Fw(leg) = 0.0;
+        end
+    end
+end
+
+if lateralRollTotal ~= 0.0
     contactWeights = double(est.contact(:));
     if sum(contactWeights) < 0.5
         contactWeights = 0.25 * ones(4, 1);
@@ -117,7 +160,22 @@ if ~usePerLegFlight && lateralRollTotal ~= 0.0
     L = lateralRollTotal * contactWeights;
 end
 
+hipRollAngleRef = 0.0;
+captureModeActive = mode == cp.modeBoost || mode == cp.modeFlight || mode == cp.modeLand;
+if captureModeActive && isfield(cp, 'hipRollLateralVelocityGain') && cp.hipRollLateralVelocityGain ~= 0.0
+    % Capture placement is a boost/flight/landing behavior. Keeping it active
+    % in drive/crouch makes the sensitive hip-roll width loop chase lateral
+    % velocity integration noise before there is a real capture requirement.
+    hipRollAngleRef = cp.hipRollLateralVelocityGain * est.vy;
+    refMax = 0.20;
+    if isfield(cp, 'hipRollAngleRefMax')
+        refMax = cp.hipRollAngleRefMax;
+    end
+    hipRollAngleRef = min(max(hipRollAngleRef, -refMax), refMax);
+end
+
 dist = struct();
+dist.hipRollAngleRef = hipRollAngleRef;
 dist.extensionForce = P;
 dist.horizontalForce = T;
 dist.lateralForce = L;

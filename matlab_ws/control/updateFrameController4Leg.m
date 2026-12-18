@@ -37,12 +37,15 @@ elseif ctrl.planar.mode == cp.modeLand && isfinite(cp.landAirExtendLen)
         flightLenTarget = struct('target', landLen, 'rate', landRate);
     end
 end
-forceDist = distributePairCommand4Leg(uPair, est, cp, flightLenTarget, horizontalPlan);
+forceDist = distributePairCommand4Leg(uPair, est, cp, flightLenTarget, horizontalPlan, ctrl.planar.mode);
 forceCmd = struct();
 forceCmd.extensionForce = forceDist.extensionForce;
 forceCmd.horizontalForce = forceDist.horizontalForce;
 forceCmd.lateralForce = forceDist.lateralForce;
 forceCmd.wheelForce = forceDist.wheelForce;
+if isfield(forceDist, 'hipRollAngleRef')
+    forceCmd.hipRollAngleRef = forceDist.hipRollAngleRef;
+end
 
 euler = [est.roll; est.pitch; est.yaw];
 cmdBus = fourLegForceCommandToJointBus(forceCmd, est.jointPosition, ...
@@ -135,6 +138,7 @@ estPlanar.anyContact = est.anyContact;
 estPlanar.contact = [any(est.contact(front)); any(est.contact(rear))];
 estPlanar.bothContacts = all(estPlanar.contact);
 estPlanar.len = [mean(est.legLen(front)); mean(est.legLen(rear))];
+estPlanar.legLenPairMin = [min(est.legLen(front)); min(est.legLen(rear))];
 estPlanar.lenRate = [mean(est.legLenRate(front)); mean(est.legLenRate(rear))];
 estPlanar.meanLen = mean(est.legLen);
 estPlanar.meanLenRate = mean(est.legLenRate);

@@ -4,8 +4,8 @@
 
 | 項目 | 値 |
 |---|---|
-| ステータス | 調査完了・G2/G3 シミュレーション検証済み |
-| 最終更新日 | 2026-12-16 |
+| ステータス | 調査完了・G2/G3 シミュレーション検証済み・Stage 6 3D シナリオ検証完了 |
+| 最終更新日 | 2026-12-18 |
 | スコープ | 機体高さ 40〜50 cm 級（初代 SAC 基準 1/5〜1/4）のタチコマ型多脚戦車（つくばチャレンジ機体より小型） |
 | 要求仕様ドラフト | [04_requirements_draft.md](04_requirements_draft.md) |
 
@@ -32,6 +32,8 @@
 | [13_stage4_3d_components.md](13_stage4_3d_components.md) | Stage 4 の 4脚3D プラント・推定器・制御器の構築結果。開ループ検証・平面一致・単体テストの証跡 |
 | [14_stage5_g3_replan.md](14_stage5_g3_replan.md) | Stage 5（G3）の再計画。走行中ピッチ発散の原因分析（車輪摩擦による牽引停滞・モーメントアーム劣化）とフェーズ分割による作業分解 |
 | [15_stage5_g3_evaluation.md](15_stage5_g3_evaluation.md) | G3 判定レポート。4脚3D 閉ループ seed 1〜5・roll/yaw 許容・平面比較・アクチュエータ包絡線評価 |
+| [16_walking_driving_mode_plan.md](16_walking_driving_mode_plan.md) | 歩行モード・走行モード実現計画（ドラフト）。指定姿勢での crawl/trot 歩行、脚で車両特性を変える走行、跳躍の汎用化。タスクごとのモデルベース/RL 比較と採用理由 |
+| [17_stage6_scenario_verification.md](17_stage6_scenario_verification.md) | Stage 6 3D シナリオ検証レポート。走行マトリクス（平地 2 m/s・10° 登坂・4WD/後2WD 比較）・非対称/外乱の成否境界・パラメータ掃引・車輪駆動系再仕様・後続 Epic への引き継ぎ |
 
 ## 調査結論サマリ
 
@@ -45,6 +47,8 @@
 ## MIL 現状サマリ
 
 4脚 3D Multibody 閉ループで、床走行から 0.40 m 段差への跳躍・着地までをセンサ推定状態のみで成功させた。ノイズシード 1〜5 で 5/5 FINISH、最小脚先クリアランス 0.0168 m、段差側壁水平接触力 0.0 N、着地後 roll/yaw は最大 1.55 deg/3.13 deg で、G3 を合格と判定した。証跡は [15_stage5_g3_evaluation.md](15_stage5_g3_evaluation.md) に整理する。
+
+Stage 6 では同じプラントで走行・外乱・パラメータ掃引を検証した。平地 2 m/s 級走行は 4WD で 5/5（巡航ピッチ 0.63 deg 以下）、10° 登坂は 1 m/s 級で 5/5、後 2WD は機構的ウィリー境界により不適合と判定した。跳躍のノイズシード 1〜20 厳密成功率は 12/20 で、段差縁接触が主失敗である。非対称条件の成否境界（斜め 5〜10°・重心偏り 5〜10 mm・横押し 1〜2 N）とパラメータ弱点（質量不一致・アクチュエータ摩擦・A-2 不適合）を定量化し、Monte Carlo・歩行・SIL・実機 Epic への引き継ぎ項目を [17_stage6_scenario_verification.md](17_stage6_scenario_verification.md) に整理した。
 
 先行する平面縮約 MIL と平面 Multibody でも同じ 0.40 m 段差を検証済みである。平面 Multibody は seed 1〜5 で 5/5 成功・最小クリアランス 0.088 m・側壁接触力 0.0 N で G2 を合格とした（[12_stage3_g2_evaluation.md](12_stage3_g2_evaluation.md)）。3D 化に伴う車輪摩擦総量・実モーメントアーム・非対称接地の差は G3 レポートで比較する。
 

@@ -1,6 +1,7 @@
 function out = slController4LegVector(in)
 %SLCONTROLLER4LEGVECTOR Vector-input wrapper for the 4-leg controller.
-%   Input is [controllerState(11); estimator3D(99); previousTorque(16); time].
+%   Input is [controllerState(11); estimator3D(99); previousTorque(16); time]
+%   optionally followed by the 69-element scenario controller vector.
 %   Output is [controllerState(11); torqueCommand(16); pairCommand(6);
 %   perLegForce(16); mode; zRef; vDes].
 
@@ -8,11 +9,16 @@ ctrlVec = in(1:11);
 estVec = in(12:110);
 torquePrev = in(111:126);
 t = in(127);
+scenarioVec = zeros(69, 1);
+if numel(in) >= 196
+    scenarioVec = in(128:196);
+end
 dt = 0.0005;
 controlDecimation = 2;
 
 p = tachikomaFrameParams();
 cp = tachikomaController4LegParams('multibody');
+cp = applyScenarioControllerVector(cp, scenarioVec);
 ctrl = struct();
 ctrl.planar = slUnpackFrameController(ctrlVec);
 ctrl.mode = ctrl.planar.mode;
