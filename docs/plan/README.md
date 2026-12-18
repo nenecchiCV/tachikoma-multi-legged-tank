@@ -32,7 +32,7 @@
 | [13_stage4_3d_components.md](13_stage4_3d_components.md) | Stage 4 の 4脚3D プラント・推定器・制御器の構築結果。開ループ検証・平面一致・単体テストの証跡 |
 | [14_stage5_g3_replan.md](14_stage5_g3_replan.md) | Stage 5（G3）の再計画。走行中ピッチ発散の原因分析（車輪摩擦による牽引停滞・モーメントアーム劣化）とフェーズ分割による作業分解 |
 | [15_stage5_g3_evaluation.md](15_stage5_g3_evaluation.md) | G3 判定レポート。4脚3D 閉ループ seed 1〜5・roll/yaw 許容・平面比較・アクチュエータ包絡線評価 |
-| [16_walking_driving_mode_plan.md](16_walking_driving_mode_plan.md) | 歩行モード・走行モード実現計画（ドラフト）。指定姿勢での crawl/trot 歩行、脚で車両特性を変える走行、跳躍の汎用化。タスクごとのモデルベース/RL 比較と採用理由 |
+| [16_walking_driving_mode_plan.md](16_walking_driving_mode_plan.md) | 歩行モード・走行モード実現計画（Epic #35）。Epic #22 完了時点のレビュー所見を反映。指定姿勢での crawl/trot 歩行、脚で車両特性を変える走行、跳躍の汎用化。タスクごとのモデルベース/RL 比較と採用理由 |
 | [17_stage6_scenario_verification.md](17_stage6_scenario_verification.md) | Stage 6 3D シナリオ検証レポート。走行マトリクス（平地 2 m/s・10° 登坂・4WD/後2WD 比較）・非対称/外乱の成否境界・パラメータ掃引・車輪駆動系再仕様・後続 Epic への引き継ぎ |
 
 ## 調査結論サマリ
