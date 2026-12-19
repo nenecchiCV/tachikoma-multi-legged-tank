@@ -24,3 +24,16 @@ tmp/
 /takeoff_random_sweep.mat
 # Stage 6 local metric caches (CSV/PNG evidence is committed)
 docs/plan/assets/*.mat
+
+# Isaac Lab local environments, external pinned sources, logs, and generated USD caches
+rl_ws/env_isaaclab/
+rl_ws/external/
+rl_ws/logs/
+rl_ws/assets/usd/
+*.egg-info/
+
+# Isaac Lab / hydra local run artifacts at repo root
+/logs/
+/outputs/
+# validation metric caches (CSV/MD/JSON evidence is committed)
+output/validation/*.mat

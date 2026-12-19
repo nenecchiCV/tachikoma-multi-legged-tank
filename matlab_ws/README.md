@@ -70,6 +70,7 @@ runtests('matlab_ws/tests/test_step_jump_scenario.m')
 - `plant/actuator/`: GIM8108-8/GIM6010-8 の QDD トルク-速度包絡線、摩擦、一次遅れ、Simulink ライブラリ
 - `plant/contact/`: 単輪落下・段差側壁ベンチ、Spatial Contact Force モデル、接触パラメータ正本
 - `evaluation/normalize_step_jump_result.m`、`compare_model_results.m`、`audit_signal_separation.m`: モデル間回帰比較と信号境界監査
+- `evaluation/walking/`: 歩行可到達域・feasible region・地形限界表、FR-02 ゲート数値の根拠
 - `docs/specs/plant-models/tachikoma-frame/skeleton-dimensions-and-mass.md` ほか、Stage 1 根拠資料
 
 ## 構成
