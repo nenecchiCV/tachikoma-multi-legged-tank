@@ -1,0 +1,38 @@
+{
+  "tolerances": {
+    "height_m": 0.02,
+    "torque_nm": 0.2,
+    "freefall_orientation_projected_gravity": 0.02,
+    "freefall_joint_motion_rad": 0.02
+  },
+  "freefall": {
+    "scenario": "freefall",
+    "steps": 15,
+    "final_height_isaac": 0.5199882984161377,
+    "final_height_simscape": 0.558690789080843,
+    "max_abs_height_error_m": 0.038702490664705325,
+    "final_height_error_m": -0.038702490664705325,
+    "max_projected_gravity_xy": 0.0003993540012743324,
+    "max_joint_motion_rad": 0.926752507686615
+  },
+  "static_support": {
+    "scenario": "static",
+    "steps": 25,
+    "final_height_isaac": 0.4046783447265625,
+    "final_height_simscape": 0.331509238855422,
+    "final_height_error_m": 0.0731691058711405,
+    "max_abs_height_error_m": 0.07580173245557187,
+    "max_abs_settled_torque_error_nm": 0.10710620880126953,
+    "rms_settled_torque_error_nm": 0.06745505332946777,
+    "max_abs_isaac_torque_nm": 2.1053006649017334,
+    "max_abs_reference_torque_nm": 2.1016809940338135
+  },
+  "checks": {
+    "freefall_height": false,
+    "freefall_orientation": true,
+    "freefall_joint_motion": false,
+    "static_height": false,
+    "static_torque": true
+  },
+  "passed": false
+}

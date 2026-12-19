@@ -1,0 +1,12 @@
+{
+  "scenario": "static",
+  "steps": 25,
+  "final_height_isaac": 0.4046783447265625,
+  "final_height_simscape": 0.331509238855422,
+  "final_height_error_m": 0.0731691058711405,
+  "max_abs_height_error_m": 0.07580173245557187,
+  "max_abs_settled_torque_error_nm": 0.10710620880126953,
+  "rms_settled_torque_error_nm": 0.06745505332946777,
+  "max_abs_isaac_torque_nm": 2.1053006649017334,
+  "max_abs_reference_torque_nm": 2.1016809940338135
+}

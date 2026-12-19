@@ -1,0 +1,39 @@
+{
+  "tolerance_nm": 3e-05,
+  "cases": [
+    {
+      "name": "baseline",
+      "steps": 64,
+      "max_logical_error_nm": 5.521140372666267e-07,
+      "max_physical_error_nm": 7.534950940135676e-07,
+      "max_mapping_error_nm": 0.0,
+      "max_command_error_nm": 7.854827899222983e-15,
+      "max_matlab_logical_error_nm": 5.521140351016918e-07,
+      "max_python_matlab_reference_error_nm": 5.773159728050814e-15,
+      "passed": true
+    },
+    {
+      "name": "quantized",
+      "steps": 64,
+      "max_logical_error_nm": 4.378699630658289e-08,
+      "max_physical_error_nm": 7.573315718989448e-08,
+      "max_mapping_error_nm": 0.0,
+      "max_command_error_nm": 4.496403249731884e-15,
+      "max_matlab_logical_error_nm": 4.378699586249368e-08,
+      "max_python_matlab_reference_error_nm": 4.996003610813204e-16,
+      "passed": true
+    },
+    {
+      "name": "delayed_friction_variation",
+      "steps": 64,
+      "max_logical_error_nm": 5.54287150400512e-07,
+      "max_physical_error_nm": 7.542311925429201e-07,
+      "max_mapping_error_nm": 0.0,
+      "max_command_error_nm": 7.854827899222983e-15,
+      "max_matlab_logical_error_nm": 5.542871486796663e-07,
+      "max_python_matlab_reference_error_nm": 5.717648576819556e-15,
+      "passed": true
+    }
+  ],
+  "passed": true
+}

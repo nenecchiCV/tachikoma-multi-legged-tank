@@ -1,0 +1,10 @@
+{
+  "scenario": "freefall",
+  "steps": 15,
+  "final_height_isaac": 0.5199882984161377,
+  "final_height_simscape": 0.558690789080843,
+  "max_abs_height_error_m": 0.038702490664705325,
+  "final_height_error_m": -0.038702490664705325,
+  "max_projected_gravity_xy": 0.0003993540012743324,
+  "max_joint_motion_rad": 0.926752507686615
+}
