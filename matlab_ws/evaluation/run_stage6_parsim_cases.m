@@ -22,7 +22,7 @@ arguments
 end
 
 rootDir = resolve_tachikoma_matlab_ws();
-for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','evaluation','simulink','simulink/multibody'}
+for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','control/mode','evaluation','simulink','simulink/multibody'}
     addpath(fullfile(rootDir, rel{1}));
 end
 modelName = 'tachikoma_3d_mb_closed_loop';

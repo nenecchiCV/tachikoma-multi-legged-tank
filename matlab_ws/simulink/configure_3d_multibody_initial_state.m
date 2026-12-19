@@ -14,7 +14,7 @@ if nargin < 3 || isempty(plantName)
 end
 
 rootDir = resolve_tachikoma_matlab_ws();
-for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','evaluation','simulink'}
+for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','control/mode','evaluation','simulink'}
     addpath(fullfile(rootDir, rel{1}));
 end
 load_system(plantName);

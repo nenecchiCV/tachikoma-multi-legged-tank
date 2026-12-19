@@ -4,7 +4,9 @@ function z = slPack3DTruthVector(v)
 %   body-frame translational acceleration (3), world position (3), world
 %   velocity (3), then four 40-element leg vectors. Positions and free-vector
 %   truth are output in robot/world x-forward/y-left/z-up coordinates. Body
-%   angular velocity is expressed in robot body coordinates.
+%   angular velocity is expressed in robot body coordinates. contactNormalForce
+%   is the vertical support-normal scalar; contactTangentForce is the full
+%   friction vector, and wallContactForce keeps the step-normal vector separate.
 
 Rsim = reshape(v(1:9), 3, 3);
 omegaBody = simToRobotVector3D(v(10:12));

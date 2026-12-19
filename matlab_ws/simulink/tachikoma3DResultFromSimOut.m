@@ -28,6 +28,9 @@ if simOut.yout.numElements >= 6
     result.estState = simOut.yout.get(5).Values;
     result.ctrlOut = simOut.yout.get(6).Values;
 end
+if simOut.yout.numElements >= 7
+    result.supervisorMode = simOut.yout.get(7).Values;
+end
 % sens body position channels are simulation coordinates x-forward/y-up/z-right.
 result.summary = struct( ...
     'modeEnd', round(mode.Data(end)), ...

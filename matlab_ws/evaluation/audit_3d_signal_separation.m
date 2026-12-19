@@ -26,9 +26,25 @@ for k = 1:numel(files)
     end
     source = fileread(char(files(k)));
     for token = ["result.truth", "truthBus", "plantTruth", "bodyPositionTruth", ...
-            "wallContactForceTruth", "footContactForceTruth"]
+            "contactNormalForce", "contactTangentForce", "wallContactForce", ...
+            "wallContactForceTruth", "footContactForceTruth", ...
+            "sampleTachikomaTerrainHeight", "generateTachikomaTerrain", "truthHeightAtCells"]
         if contains(source, token)
             violations(end+1) = string(files(k)) + " contains forbidden truth token " + token; %#ok<AGROW>
+        end
+    end
+end
+
+measurementFile = fullfile(rootDir, 'plant', 'multibody', 'multibody3DMeasurement.m');
+if ~isfile(measurementFile)
+    violations(end+1) = "missing 3D measurement conversion file " + string(measurementFile);
+else
+    measurementSource = fileread(measurementFile);
+    compactSource = regexprep(measurementSource, '\s+', '');
+    for token = ["lowerF", "stepF", "contactTangentForce", "wallContactForce", ...
+            "base+19", "base+20", "base+21", "base+22", "base+23", "base+24"]
+        if contains(compactSource, token)
+            violations(end+1) = "3D measurement conversion contains tangential/contact-truth token " + token; %#ok<AGROW>
         end
     end
 end
@@ -44,7 +60,17 @@ if isfile(modelPath)
         violations(end+1) = "3D plant model reference ports are incomplete";
     else
         % PortConnectivity lists input ports first. The plant has one input
-        % and two outputs, so index 3 is output z.
+        % and two outputs, so index 2 is sens and index 3 is output z.
+        sensPort = pc(2);
+        for k = 1:numel(sensPort.DstBlock)
+            dst = sensPort.DstBlock(k);
+            if dst > 0
+                dstName = string(get_param(dst, 'Name'));
+                if dstName ~= "measurement source mux" && dstName ~= "sens"
+                    violations(end+1) = "raw sensor/truth sens connects to " + dstName; %#ok<AGROW>
+                end
+            end
+        end
         zPort = pc(3);
         for k = 1:numel(zPort.DstBlock)
             dst = zPort.DstBlock(k);
@@ -60,5 +86,6 @@ end
 report = struct('model', string(modelName), 'violations', violations, ...
     'passed', isempty(violations), ...
     'auditTargets', ["3D estimator", "4-leg controller", "force distribution", ...
-    "torque conversion", "3D truth z fanout"]);
+    "torque conversion", "3D truth z fanout", "height-map truth-to-sensor path", ...
+    "foot contact-force truth isolation"]);
 end

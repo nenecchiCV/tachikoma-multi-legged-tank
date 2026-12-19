@@ -1,5 +1,5 @@
 function est = slUnpackFrameEstimator3D(v)
-%SLUNPACKFRAMEESTIMATOR3D Unpack the 99-element 3-D estimator vector.
+%SLUNPACKFRAMEESTIMATOR3D Unpack the 105-element 3-D estimator vector.
 
 est = struct();
 est.position = v(1:3);
@@ -45,6 +45,15 @@ est.legForward = v(84:87);
 est.legForwardRate = v(88:91);
 est.legLateral = v(92:95);
 est.legLateralRate = v(96:99);
+if numel(v) >= 105
+    est.footNormalForceFiltered = v(100:103);
+    est.massScaleEstimate = v(104);
+    est.massEstimateConfidence = v(105);
+else
+    est.footNormalForceFiltered = zeros(4, 1);
+    est.massScaleEstimate = 1.0;
+    est.massEstimateConfidence = 0.0;
+end
 
 est.x = est.position(1);
 est.y = est.position(2);

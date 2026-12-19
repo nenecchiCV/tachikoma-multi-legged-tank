@@ -8,7 +8,17 @@ ctrl.tMode = ctrl.tMode + dt;
 % Mode transitions.
 switch ctrl.mode
     case cp.modeDrive
-        if est.calibrated && est.stepKnown && est.stepDist < cp.triggerDist && est.vx > 0.6
+        launchTrigger = est.stepDist < cp.triggerDist;
+        if isfield(cp, 'useEdgeTimeTrigger') && cp.useEdgeTimeTrigger && ...
+                isfield(est, 'footEdgeDistance') && any(isfinite(est.footEdgeDistance(1:2)))
+            frontEdgeDistance = min(est.footEdgeDistance(1:2));
+            edgeTime = frontEdgeDistance / max(est.vx, 0.30);
+            pitchRateNorm = tanh(est.omega / 0.5);
+            edgeTimeLimit = cp.triggerEdgeTime + cp.triggerPitchRateTimeGain * pitchRateNorm;
+            edgeTimeLimit = min(max(edgeTimeLimit, 0.42), 0.58);
+            launchTrigger = edgeTime < edgeTimeLimit;
+        end
+        if est.calibrated && est.stepKnown && launchTrigger && est.vx > 0.6
             ctrl = enterMode(ctrl, cp.modeCrouch);
         end
 
@@ -170,7 +180,10 @@ ctrl.thetaRef = thetaRef;
 speedError = vDes - est.vx;
 wheelIntNext = ctrl.wheelInt + speedError * dt;
 wheelIntNext = min(max(wheelIntNext, -cp.wheelIntMax), cp.wheelIntMax);
-frictionFF = cp.wheelFrictionFFGain * (cp.wheelCoulombForceTotal * tanh(vDes / 0.02) + cp.wheelViscousForceTotal * est.vx);
+wheelLossScale = ctrl.wheelLossScale;
+frictionFFScale = deadbandedWheelLossScale(wheelLossScale, cp);
+frictionFF = cp.wheelFrictionFFGain * frictionFFScale * ...
+    (cp.wheelCoulombForceTotal * tanh(vDes / 0.02) + cp.wheelViscousForceTotal * est.vx);
 fwUnsat = cp.wheelKp * speedError + cp.wheelKi * wheelIntNext + frictionFF;
 fwTotal = min(max(fwUnsat, -cp.wheelForceTotalMax), cp.wheelForceTotalMax);
 if abs(fwUnsat) <= cp.wheelForceTotalMax || speedError * fwUnsat <= 0.0
@@ -187,6 +200,23 @@ if ctrl.mode == cp.modeFlight || ctrl.mode == cp.modeFault
     ctrl.wheelInt = 0.0;
 end
 
+if ctrl.mode == cp.modeDrive && est.bothContacts && est.calibrated && ...
+        ctrl.tMode >= cp.wheelLossEstimateMinTime && ...
+        abs(speedError) < 0.25 && est.vx > 0.5
+    nominalLoss = modeledWheelLoss(est.vx, cp);
+    if abs(nominalLoss) >= 2.0
+        referenceAccel = vDesDelta / max(dt, 1e-9);
+        inertiaForce = p.mBody * referenceAccel;
+        instantScale = (fwTotal - inertiaForce) / nominalLoss;
+        instantScale = min(max(instantScale, 0.40), 2.50);
+        alpha = min(1.0, dt / 0.15);
+        ctrl.wheelLossScale = ctrl.wheelLossScale + ...
+            alpha * (instantScale - ctrl.wheelLossScale);
+        ctrl.wheelLossScale = min(max(ctrl.wheelLossScale, 0.40), 2.50);
+    end
+end
+wheelLossScale = ctrl.wheelLossScale;
+
 contactWeights = double(est.contact(:));
 if sum(contactWeights) < 0.5
     contactWeights = [0.5; 0.5];
@@ -199,7 +229,7 @@ fwr = fwTotal * contactWeights(2);
 % feedforward therefore uses the contact-weighted share of fwTotal.
 fwPitch = fwf * double(est.contact(1)) + fwr * double(est.contact(2));
 contactWheelFraction = mean(double(est.contact(:)));
-tractionLoss = contactWheelFraction * modeledWheelLoss(est.vx, cp);
+tractionLoss = contactWheelFraction * deadbandedWheelLossScale(wheelLossScale, cp) * modeledWheelLoss(est.vx, cp);
 fwPitchForMoment = fwPitch - tractionLoss;
 
 % Vertical leg-force generation.
@@ -263,12 +293,20 @@ elseif ctrl.mode == cp.modeLand
     % the rear wheel backward off the step edge.
     s = min(ctrl.tMode / cp.landFootBlendTime, 1);
     holdScale = 0.5 * (1 + cos(pi * s));
+    rearHoldScale = holdScale;
+    if cp.useLandRearEdgeHold && isfield(est, 'footEdgeDistance') && any(isfinite(est.footEdgeDistance(3:4)))
+        rearEdgeDistance = max(est.footEdgeDistance(3:4));
+        clearDistance = -rearEdgeDistance - cp.landRearEdgeClearance;
+        clearPhase = min(max(clearDistance / cp.landRearEdgeBlendDistance, 0.0), 1.0);
+        edgeHoldScale = 0.5 * (1 + cos(pi * clearPhase));
+        rearHoldScale = edgeHoldScale;
+    end
     frontHold = (1 - cp.landFootHoldFrontMix) * ctrl.relXLand + ...
         cp.landFootHoldFrontMix * ctrl.relXLandFront;
     rearHold = (1 - cp.landFootHoldRearMix) * ctrl.relXLand + ...
         cp.landFootHoldRearMix * ctrl.relXLandRear;
     relXDesFront = frontHold * holdScale;
-    relXDesRear = rearHold * holdScale;
+    relXDesRear = rearHold * rearHoldScale;
     if isfield(cp, 'useWorldAlignedLandFeet') && cp.useWorldAlignedLandFeet
         alignX = -est.z * tan(est.theta);
         alignX = min(max(alignX, -cp.stanceWorldAlignMax), cp.stanceWorldAlignMax);
@@ -380,15 +418,56 @@ ctrl.tMode = 0.0;
 ctrl.wheelInt = 0.0;
 end
 
+
+function scale = controllerMassScale(est, cp, lightGain, heavyGain)
+scale = 1.0;
+if ~cp.useMassScaleCompensation
+    return;
+end
+if isfield(est, 'massScale') && isfinite(est.massScale)
+    estimatedScale = min(max(est.massScale, 0.80), 1.20);
+    delta = estimatedScale - 1.0;
+    if delta >= 0.0
+        gain = heavyGain;
+    else
+        gain = lightGain;
+    end
+    deadband = max(cp.massScaleCompensationDeadband, 0.0);
+    if abs(delta) <= deadband
+        return;
+    end
+    deltaEffective = delta - sign(delta) * deadband;
+    scale = 1.0 + gain * deltaEffective;
+    scale = min(max(scale, 0.80), 1.20);
+end
+end
+
 function loss = modeledWheelLoss(speed, cp)
 loss = cp.wheelCoulombForceTotal * tanh(speed / 0.02) + ...
     cp.wheelViscousForceTotal * speed;
 end
 
+function scaleUse = deadbandedWheelLossScale(scale, cp)
+scaleUse = 1.0;
+delta = scale - 1.0;
+deadband = 0.0;
+if isfield(cp, 'wheelLossScaleDeadband')
+    deadband = max(cp.wheelLossScaleDeadband, 0.0);
+end
+if abs(delta) > deadband
+    outerBand = 2.0 * deadband;
+    blend = min(max((abs(delta) - deadband) / max(outerBand - deadband, 1e-9), 0.0), 1.0);
+    blend = blend * blend * (3.0 - 2.0 * blend);
+    scaleUse = 1.0 + delta * blend;
+end
+scaleUse = min(max(scaleUse, 0.40), 2.50);
+end
+
 function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwTotal, pitchKpUse, pitchKdUse)
 azDes = cp.heightKp * (zRef - est.z) - cp.heightKd * est.vz;
 azDes = min(max(azDes, azMin), azMax);
-forceTotal = p.mBody * (p.g + azDes);
+massScale = controllerMassScale(est, cp, cp.massScaleCompensationGain, cp.massScaleCompensationGainHeavy);
+forceTotal = p.mBody * massScale * (p.g + azDes);
 
 % Feedforward the traction pitch moment (force at ground level, arm = body
 % height): the leg-force split must bias load forward to absorb it. The
@@ -397,7 +476,8 @@ forceTotal = p.mBody * (p.g + azDes);
 % achievable traction moment.
 ffMoment = cp.wheelPitchMomentFF * est.z * fwTotal;
 ffMoment = min(max(ffMoment, -cp.wheelPitchFFMax), cp.wheelPitchFFMax);
-pitchMoment = pitchKpUse * (thetaRef - est.theta) - pitchKdUse * est.omega - ffMoment;
+pitchMassScale = controllerMassScale(est, cp, cp.massScalePitchCompensationGain, cp.massScalePitchCompensationGainHeavy);
+pitchMoment = pitchMassScale * (pitchKpUse * (thetaRef - est.theta) - pitchKdUse * est.omega) - ffMoment;
 forceBias = pitchMoment / (2 * p.hipX);
 
 if est.bothContacts
@@ -430,11 +510,13 @@ end
 function [pf, pr] = boostLegForces(est, p, cp, fwTotal)
 azCommand = cp.boostKv * (cp.vLiftTarget - est.vz);
 azCommand = min(max(azCommand, cp.boostAzMin), cp.boostAzMax);
-forceTotal = p.mBody * (p.g + azCommand);
+massScale = controllerMassScale(est, cp, cp.massScaleCompensationGain, cp.massScaleCompensationGainHeavy);
+forceTotal = p.mBody * massScale * (p.g + azCommand);
 
 ffMoment = cp.wheelPitchMomentFF * est.z * fwTotal;
 ffMoment = min(max(ffMoment, -cp.wheelPitchFFMax), cp.wheelPitchFFMax);
-pitchMoment = cp.boostPitchKp * (cp.boostPitchTarget - est.theta) - cp.boostPitchKd * est.omega - ffMoment;
+pitchMassScale = controllerMassScale(est, cp, cp.massScalePitchCompensationGain, cp.massScalePitchCompensationGainHeavy);
+pitchMoment = pitchMassScale * (cp.boostPitchKp * (cp.boostPitchTarget - est.theta) - cp.boostPitchKd * est.omega) - ffMoment;
 forceBias = pitchMoment / (2 * p.hipX);
 
 % Extension-progress synchronization. A positive length difference means the

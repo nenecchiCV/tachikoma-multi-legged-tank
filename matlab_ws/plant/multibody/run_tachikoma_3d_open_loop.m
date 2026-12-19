@@ -5,6 +5,7 @@ function result = run_tachikoma_3d_open_loop(modelName, caseName, tEnd)
 %     symmetricExtension  - simultaneous four-leg maximum extension
 %     sideExtension       - left pair extends, right pair holds static torque
 %     obliqueDrop         - rolled initial attitude drop with weak support
+%     freefall            - zero-torque drop from 1 m for cross-simulator audit
 %   Returns raw sensor data, truth struct, time, and case metrics.
 
 if nargin < 2 || isempty(caseName)
@@ -22,6 +23,8 @@ switch caseName
         if nargin < 3, tEnd = 0.7; end
     case 'obliqueDrop'
         if nargin < 3, tEnd = 0.7; end
+    case 'freefall'
+        if nargin < 3, tEnd = 0.3; end
     otherwise
         error('run_tachikoma_3d_open_loop:case', 'Unknown case %s.', caseName);
 end
@@ -46,13 +49,21 @@ elseif strcmp(caseName, 'obliqueDrop')
     rollRad = deg2rad(9);
     lift = 0.02;
     applyInitialBodyRoll(bodyJoint, rollRad, g.legRadialNominal + g.wheelRadius + lift);
+elseif strcmp(caseName, 'freefall')
+    inputNames = {'hipRollTorqueCmd', 'hipPitchTorqueCmd', 'kneeTorqueCmd', 'wheelTorqueCmd'};
+    for k = 1:numel(inputNames)
+        zeroTs = inputData{1}.(inputNames{k});
+        zeroTs.Data(:) = 0.0;
+        inputData{1}.(inputNames{k}) = zeroTs;
+    end
+    set_param(bodyJoint, 'PyPositionTargetValue', '1.0');
 end
 
 simIn = Simulink.SimulationInput(modelName);
 simIn = simIn.setExternalInput(inputData);
 set_param(modelName, 'StopTime', num2str(tEnd, 15));
 simOut = sim(simIn);
-if strcmp(caseName, 'obliqueDrop')
+if strcmp(caseName, 'obliqueDrop') || strcmp(caseName, 'freefall')
     restoreInitialLevelBody(bodyJoint, skeleton);
 end
 

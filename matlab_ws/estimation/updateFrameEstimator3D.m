@@ -91,6 +91,31 @@ else
     est.airTime = est.airTime + dt;
 end
 
+alphaForce = dt / (0.025 + dt);
+est.footNormalForceFiltered = est.footNormalForceFiltered + ...
+    alphaForce * (meas.footNormalForce(:) - est.footNormalForceFiltered);
+massScaleRaw = sum(max(est.footNormalForceFiltered, 0.0)) / ...
+    max(p.skeleton.massFrame * p.g, 1e-9);
+massScaleRaw = min(max(massScaleRaw, 0.80), 1.20);
+steadySupport = est.allContacts && abs(est.velocity(3)) < 0.20 && ...
+    abs(est.meanLenRate) < 0.12 && abs(accWorld(3)) < 1.0 && norm(gyro) < 0.5;
+if ~est.calibrated
+    massSampleValid = stationaryMeas && all(meas.footContact(:));
+    massTimeConstant = 0.04;
+else
+    massSampleValid = steadySupport;
+    massTimeConstant = 0.40;
+end
+if massSampleValid
+    alphaMass = dt / (massTimeConstant + dt);
+    est.massScaleEstimate = est.massScaleEstimate + ...
+        alphaMass * (massScaleRaw - est.massScaleEstimate);
+    est.massEstimateConfidence = min(1.0, est.massEstimateConfidence + dt / 0.25);
+else
+    est.massEstimateConfidence = max(0.0, est.massEstimateConfidence - dt / 1.0);
+end
+est.massScaleEstimate = min(max(est.massScaleEstimate, 0.80), 1.20);
+
 % Sparse forward step measurement, propagated between valid samples using the
 % current forward-position estimate.
 if meas.stepValid

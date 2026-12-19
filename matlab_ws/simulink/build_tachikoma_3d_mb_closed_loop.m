@@ -14,6 +14,7 @@ rootDir = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(rootDir,'plant')); addpath(fullfile(rootDir,'plant','multibody'));
 addpath(fullfile(rootDir,'plant','actuator')); addpath(fullfile(rootDir,'plant','contact'));
 addpath(fullfile(rootDir,'estimation')); addpath(fullfile(rootDir,'control'));
+addpath(fullfile(rootDir,'control','mode'));
 addpath(fullfile(rootDir,'evaluation')); addpath(fullfile(rootDir,'simulink'));
 addpath(fullfile(rootDir,'simulink','multibody'));
 plantPath = fullfile(rootDir,'simulink','multibody','tachikoma_3d_mb_plant.slx');
@@ -31,7 +32,7 @@ set_param(modelName,'SolverType','Variable-step','Solver','ode23t','MaxStep','5e
     'PreLoadFcn','defineTachikomaBuses(); tachikomaScenarioDefaults();');
 
 p = tachikoma3DParams(); cp = tachikomaController4LegParams();
-est0 = initFrameEstimator3D(p); ctrl0 = initFrameController(cp); dt = 0.0005;
+est0 = initFrameEstimator3D(p); ctrl0 = initFrameController4Leg(cp); dt = 0.0005;
 
 add_block('simulink/Ports & Subsystems/Model',[modelName '/3d multibody plant'], ...
     'ModelName','tachikoma_3d_mb_plant','Position',[620 160 760 270]);
@@ -42,16 +43,17 @@ addInterpreted(modelName,'multibody measurement conversion','sl3DMultibodyMeasur
 add_block('simulink/Discrete/Unit Delay',[modelName '/estimator state delay'], ...
     'InitialCondition',mat2str(slPackFrameEstimator3D(est0),15),'SampleTime',num2str(dt),'Position',[40 270 80 320]);
 add_block('simulink/Discrete/Unit Delay',[modelName '/controller state delay'], ...
-    'InitialCondition',mat2str(slPackFrameController(ctrl0),15),'SampleTime',num2str(dt),'Position',[40 390 80 440]);
+    'InitialCondition',mat2str(slPackFrameController4Leg(ctrl0),15),'SampleTime',num2str(dt),'Position',[40 390 80 440]);
 add_block('simulink/Discrete/Unit Delay',[modelName '/torque command delay'], ...
     'InitialCondition',mat2str(zeros(16,1),15),'SampleTime',num2str(dt),'Position',[40 110 80 170]);
 add_block('simulink/Signal Routing/Mux',[modelName '/estimator input mux'],'Inputs','2','Position',[210 260 230 340]);
 add_block('simulink/Signal Routing/Mux',[modelName '/controller input mux'],'Inputs','5','Position',[210 390 230 520]);
 add_block('simulink/Sources/Constant',[modelName '/controller scenario vector'],'Value','tachikomaScenarioControllerVector','Position',[40 540 100 570]);
-addInterpreted(modelName,'Sensor-only 3D Estimator','slEstimator3DVector',99,[290 260 380 340]);
-addInterpreted(modelName,'4-leg Jump Controller (1 kHz)','slController4LegVector',52,[290 390 380 520]);
+addInterpreted(modelName,'Sensor-only 3D Estimator','slEstimator3DVector',105,[290 260 380 340]);
+addInterpreted(modelName,'4-leg Jump Controller (1 kHz)','slController4LegVector',60,[290 390 380 520]);
 add_block('simulink/Signal Routing/Demux',[modelName '/controller output demux'], ...
-    'Outputs','[11 16 6 16 1 1 1]','Position',[450 405 470 545]);
+    'Outputs','[12 16 6 16 1 1 1 6 1]','Position',[450 405 470 545]);
+add_block('simulink/Signal Routing/Mux',[modelName '/supervisory controller state mux'],'Inputs','2','Position',[500 390 520 430]);
 
 add_line(modelName,'3d multibody plant/1','measurement source mux/1','autorouting','on');
 add_line(modelName,'time/1','measurement source mux/2','autorouting','on');
@@ -68,7 +70,9 @@ add_line(modelName,'time/1','controller input mux/4','autorouting','on');
 add_line(modelName,'controller scenario vector/1','controller input mux/5','autorouting','on');
 add_line(modelName,'controller input mux/1','4-leg Jump Controller (1 kHz)/1','autorouting','on');
 add_line(modelName,'4-leg Jump Controller (1 kHz)/1','controller output demux/1','autorouting','on');
-add_line(modelName,'controller output demux/1','controller state delay/1','autorouting','on');
+add_line(modelName,'controller output demux/1','supervisory controller state mux/1','autorouting','on');
+add_line(modelName,'controller output demux/8','supervisory controller state mux/2','autorouting','on');
+add_line(modelName,'supervisory controller state mux/1','controller state delay/1','autorouting','on');
 add_line(modelName,'controller output demux/2','torque command delay/1','autorouting','on');
 
 % Convert the flat torque vector into TachikomaCommandBus elements.
@@ -88,8 +92,10 @@ add_block('simulink/Sinks/Out1',[modelName '/sens'],'Position',[820 170 850 190]
 add_block('simulink/Sinks/Out1',[modelName '/z'],'OutDataTypeStr','Bus: TachikomaTruthBus','UseBusObject','on','BusObject','TachikomaTruthBus','Position',[820 230 850 250]);
 add_block('simulink/Sinks/Out1',[modelName '/est_state'],'Position',[450 300 480 320]);
 add_block('simulink/Sinks/Out1',[modelName '/ctrl_out'],'Position',[520 460 550 480]);
+add_block('simulink/Sinks/Out1',[modelName '/supervisor_mode'],'Position',[520 585 550 605]);
 add_line(modelName,'multibody measurement conversion/1','measurement/1','autorouting','on');
 add_line(modelName,'controller output demux/5','mode/1','autorouting','on');
+add_line(modelName,'controller output demux/9','supervisor_mode/1','autorouting','on');
 add_line(modelName,'3d multibody plant/1','sens/1','autorouting','on');
 add_line(modelName,'3d multibody plant/2','z/1','autorouting','on');
 add_line(modelName,'Sensor-only 3D Estimator/1','est_state/1','autorouting','on');

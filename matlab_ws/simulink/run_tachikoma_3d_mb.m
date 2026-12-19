@@ -12,6 +12,7 @@ rootDir = fileparts(fileparts(mfilename('fullpath')));
 addpath(fullfile(rootDir,'plant')); addpath(fullfile(rootDir,'plant','multibody'));
 addpath(fullfile(rootDir,'plant','actuator')); addpath(fullfile(rootDir,'plant','contact'));
 addpath(fullfile(rootDir,'estimation')); addpath(fullfile(rootDir,'control'));
+addpath(fullfile(rootDir,'control','mode'));
 addpath(fullfile(rootDir,'evaluation')); addpath(fullfile(rootDir,'simulink'));
 addpath(fullfile(rootDir,'simulink','multibody'));
 modelName = 'tachikoma_3d_mb_closed_loop';

@@ -1,7 +1,7 @@
 function v = slPackFrameEstimator3D(est)
 %SLPACKFRAMEESTIMATOR3D Pack the persistent and derived estimator state.
 
-v = zeros(99, 1);
+v = zeros(105, 1);
 v(1:3) = est.position;
 v(4:6) = est.velocity;
 v(7:9) = est.euler;
@@ -43,4 +43,7 @@ v(84:87) = est.legForward;
 v(88:91) = est.legForwardRate;
 v(92:95) = est.legLateral;
 v(96:99) = est.legLateralRate;
+v(100:103) = est.footNormalForceFiltered;
+v(104) = est.massScaleEstimate;
+v(105) = est.massEstimateConfidence;
 end

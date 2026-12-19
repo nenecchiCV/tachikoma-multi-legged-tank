@@ -16,28 +16,23 @@ function cp = applyScenarioControllerVector(cp, v)
 %   49:52 flight retraction/extension profile and gain, 53:56 flight
 %   foot-forward profile, 57:58 flight swing angular-rate feedback,
 %   59:66 roll/lateral authority and hip-roll joint stiffness,
-%   67 lateral velocity damping, 68:69 hip-roll lateral foot placement.
+%   67 lateral velocity damping, 68:69 hip-roll lateral foot placement,
+%   70:72 edge-time launch trigger, 73 mass-scale compensation enable,
+%   74:78 rear-edge landing hold and individual foot-hold mixes,
+%   79:80 light-mass force/pitch compensation gains,
+%   81:82 heavy-mass force/pitch compensation gains, 83 nominal deadband,
+%   84:92 boost vertical/pitch/swing control, 93:95 crouch and traction,
+%   96:99 landing blend and flight swing-feedback fade, 100 friction deadband, 101 estimation start time.
 %   The zero vector is the production default and leaves CP unchanged.
 
 if numel(v) < 1 || v(1) == 0
     return;
 end
 v = v(:);
-if numel(v) < 69
-    fallback = [cp.driveHeight; cp.driveFootOffsetFront; cp.driveFootOffsetRear; ...
-        double(cp.useWorldAlignedStanceFeet); cp.pitchKp; cp.yawKp; cp.yawKd; cp.swingKpStance; ...
-        cp.driveHeightRampTime; cp.swingKdStance; cp.heightKp; cp.heightKd; cp.wheelIntMax; ...
-        cp.wheelPitchFFMax; cp.rollKp; cp.rollKd; cp.landAbsorbLen; cp.landLenRecoverStart; ...
-        cp.landLenRecoverFootGain; cp.landLenRecoverFootMax; cp.flightLandLen; cp.landPitchKp; ...
-        cp.landPitchKd; cp.vLand; cp.flightRetractLen; cp.flightRetractTime; ...
-        cp.flightExtendEndTime; cp.lenKpFlight; cp.flightFootForward; ...
-        cp.flightFootForwardRear; cp.flightFootHoldTime; cp.flightFootForwardEndTime; cp.flightFrontSwingOmegaK; ...
-        cp.flightRearSwingOmegaK; cp.rollMomentMax; cp.rollForceBiasMaxFrac; ...
-        cp.rollLateralKp; cp.rollLateralKd; cp.rollLateralForceMax; cp.hipRollKp; cp.hipRollKd; ...
-        cp.hipRollTorqueMax; cp.lateralVelocityDamping; cp.hipRollLateralVelocityGain; ...
-        cp.hipRollAngleRefMax];
-    nMissing = 69 - numel(v);
-    v(end+1:69) = fallback(end-nMissing+1:end);
+if numel(v) < 101
+    defaults = packScenarioControllerVector(cp, struct());
+    firstMissing = numel(v) + 1;
+    v(end+1:101) = defaults(firstMissing:101);
 end
 
 cp.vDrive = v(2);
@@ -106,4 +101,36 @@ cp.hipRollTorqueMax = v(66);
 cp.lateralVelocityDamping = v(67);
 cp.hipRollLateralVelocityGain = v(68);
 cp.hipRollAngleRefMax = v(69);
+cp.useEdgeTimeTrigger = logical(v(70));
+cp.triggerEdgeTime = v(71);
+cp.triggerPitchRateTimeGain = v(72);
+cp.useMassScaleCompensation = logical(v(73));
+cp.useLandRearEdgeHold = logical(v(74));
+cp.landRearEdgeClearance = v(75);
+cp.landRearEdgeBlendDistance = v(76);
+cp.landFootHoldFrontMix = v(77);
+cp.landFootHoldRearMix = v(78);
+cp.massScaleCompensationGain = v(79);
+cp.massScalePitchCompensationGain = v(80);
+cp.massScaleCompensationGainHeavy = v(81);
+cp.massScalePitchCompensationGainHeavy = v(82);
+cp.massScaleCompensationDeadband = v(83);
+cp.vLiftTarget = v(84);
+cp.boostAzMax = v(85);
+cp.boostPitchKp = v(86);
+cp.boostPitchKd = v(87);
+cp.boostRearSwingFF = v(88);
+cp.boostFrontSwingFF = v(89);
+cp.boostRearSwingOmegaK = v(90);
+cp.boostFrontSwingOmegaK = v(91);
+cp.boostSwingOmegaForceMax = v(92);
+cp.crouchPitchTarget = v(93);
+cp.crouchTime = v(94);
+cp.jumpWheelForceMax = v(95);
+cp.landFootBlendTime = v(96);
+cp.landSpeedHoldTime = v(97);
+cp.flightSwingOmegaHoldTime = v(98);
+cp.flightSwingOmegaFadeTime = v(99);
+cp.wheelLossScaleDeadband = v(100);
+cp.wheelLossEstimateMinTime = v(101);
 end

@@ -11,7 +11,7 @@ if nargin < 2 || isempty(tEnd), tEnd = 6.0; end
 if nargin < 3 || isempty(overrides), overrides = struct(); end
 
 rootDir = resolve_tachikoma_matlab_ws();
-for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','evaluation','simulink','simulink/multibody'}
+for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','control/mode','evaluation','simulink','simulink/multibody'}
     addpath(fullfile(rootDir, rel{1}));
 end
 

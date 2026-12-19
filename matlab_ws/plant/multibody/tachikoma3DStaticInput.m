@@ -7,19 +7,15 @@ if nargin < 2 || isempty(tEnd)
     tEnd = 0.2;
 end
 skeleton = tachikomaSkeletonParams();
-q = nominalJointPositions3D(skeleton);
 % Each stance foot carries one quarter of the whole frame weight (hip-borne
 % assembly plus the leg segments). The segment-weight holding torque is added
 % on top of the force Jacobian term: tau = J.'*F + dU/dq.
-pLeg = 0.25 * skeleton.massFrame * 9.80665;
-cmd = legCommandToJointTorque3D(repmat(pLeg, 4, 1), zeros(4, 1), zeros(4, 1), ...
-    zeros(4, 1), q, zeros(3, 1), skeleton.geometry.thighLength, skeleton.geometry.wheelRadius);
-tauGrav = legGravityTorque3D(q, skeleton.legMasses, skeleton.geometry.thighLength, 9.80665);
+staticTorque = tachikoma3DStaticTorqueCommand(skeleton);
 values = struct();
-values.hipRollTorqueCmd = tauGrav(:, 1).';
-values.hipPitchTorqueCmd = cmd.hipPitchTorque.' + tauGrav(:, 2).';
-values.kneeTorqueCmd = cmd.kneeTorque.' + tauGrav(:, 3).';
-values.wheelTorqueCmd = zeros(1, 4);
+values.hipRollTorqueCmd = staticTorque.hipRoll.';
+values.hipPitchTorqueCmd = staticTorque.hipPitch.';
+values.kneeTorqueCmd = staticTorque.knee.';
+values.wheelTorqueCmd = staticTorque.wheel.';
 
 inputData = createInputDataset(modelName, 'UpdateDiagram', true);
 time = [0, tEnd];

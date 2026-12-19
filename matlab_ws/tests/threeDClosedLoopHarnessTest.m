@@ -2,7 +2,7 @@ classdef threeDClosedLoopHarnessTest < matlab.unittest.TestCase
     methods (TestClassSetup)
         function addPaths(testCase)
             rootDir = fileparts(fileparts(mfilename('fullpath')));
-            for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','evaluation','simulink','simulink/multibody'}
+            for rel = {'plant','plant/actuator','plant/contact','plant/multibody','estimation','control','control/mode','evaluation','simulink','simulink/multibody'}
                 testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(rootDir, rel{1})));
             end
         end

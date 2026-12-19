@@ -56,6 +56,10 @@ est.rollResidual = 0.0;
 est.pitchResidual = 0.0;
 est.velocityResidual = zeros(3, 1);
 
+est.footNormalForceFiltered = repmat(p.skeleton.massFrame * p.g / 4, 4, 1);
+est.massScaleEstimate = 1.0;
+est.massEstimateConfidence = 0.0;
+
 est.x = est.position(1);
 est.y = est.position(2);
 est.z = est.position(3);

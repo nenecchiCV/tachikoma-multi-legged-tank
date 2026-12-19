@@ -9,8 +9,23 @@ function [ctrl, cmd, info] = updateFrameController4Leg(ctrl, est, dt, p, cp)
 if nargin < 5 || isempty(cp)
     cp = tachikomaController4LegParams('multibody');
 end
+if ~isfield(ctrl, 'supervisor') || isempty(ctrl.supervisor)
+    ctrl.supervisor = initTachikomaModeManager(tachikomaModeConstants().driveCruise);
+end
 
-estPlanar = estimator3DToPlanarState(est);
+modes = tachikomaModeConstants();
+jumpRequest = est.calibrated && est.stepKnown && est.stepDist < cp.triggerDist + 0.20;
+jumpActive = ctrl.planar.mode ~= cp.modeFinish && ctrl.planar.mode ~= cp.modeFault;
+supervisorCommand = struct('modeRequest', modes.requestDrive, ...
+    'jumpRequest', jumpRequest, 'estop', false, 'recoveryRequest', false);
+supervisorEstStatus = struct('jumpActive', jumpActive, ...
+    'jumpComplete', ctrl.planar.mode == cp.modeFinish, ...
+    'jumpFault', ctrl.planar.mode == cp.modeFault, ...
+    'postureStable', true, 'transitionTime', 0.20);
+[ctrl.supervisor, supervisorStatus] = updateTachikomaModeManager( ...
+    ctrl.supervisor, supervisorCommand, supervisorEstStatus, dt);
+
+estPlanar = estimator3DToPlanarState(est, p);
 [ctrl.planar, uPairPlanar, infoPlanar] = updateFrameController(ctrl.planar, estPlanar, dt, p, cp);
 cpArm = cp;
 if ctrl.planar.mode == cp.modeBoost
@@ -48,9 +63,22 @@ if isfield(forceDist, 'hipRollAngleRef')
 end
 
 euler = [est.roll; est.pitch; est.yaw];
-cmdBus = fourLegForceCommandToJointBus(forceCmd, est.jointPosition, ...
+cmdBusPure = fourLegForceCommandToJointBus(forceCmd, est.jointPosition, ...
     est.jointVelocity, euler, p.skeleton.geometry.thighLength, ...
     p.skeleton.geometry.wheelRadius, cp);
+mitCommand = tachikomaTorqueCommandToMitBus(cmdBusPure, est.jointPosition, ...
+    est.jointVelocity, zeros(4, 1));
+cmdBus = tachikomaMitBusToTorqueCommand(mitCommand, est.jointPosition, ...
+    est.jointVelocity, zeros(4, 1));
+cmdBus.forceTorque = cmdBusPure.forceTorque;
+cmdBus.hipRollWidthTorque = cmdBusPure.hipRollWidthTorque;
+cmdBus.forceCmd = cmdBusPure.forceCmd;
+if supervisorStatus.zeroEffort
+    cmdBus.hipRollTorqueCmd(:) = 0.0;
+    cmdBus.hipPitchTorqueCmd(:) = 0.0;
+    cmdBus.kneeTorqueCmd(:) = 0.0;
+    cmdBus.wheelTorqueCmd(:) = 0.0;
+end
 
 cmd = struct();
 cmd.pairCommand = uPair;
@@ -64,12 +92,15 @@ cmd.kneeTorqueCmd = cmdBus.kneeTorqueCmd;
 cmd.wheelTorqueCmd = cmdBus.wheelTorqueCmd;
 cmd.forceTorque = cmdBus.forceTorque;
 cmd.hipRollWidthTorque = cmdBus.hipRollWidthTorque;
+cmd.mitCommand = mitCommand;
 
 ctrl.mode = ctrl.planar.mode;
 ctrl.tMode = ctrl.planar.tMode;
 ctrl.faultReason = ctrl.planar.faultReason;
 
 info = infoPlanar;
+info.supervisor = supervisorStatus;
+info.mitCommand = mitCommand;
 info.distribution = forceDist;
 info.armDistribution = armDistribution;
 info.pairCommandPlanar = uPairPlanar;
@@ -117,7 +148,7 @@ armInfo.rearForceAfter = rearForce;
 end
 
 
-function estPlanar = estimator3DToPlanarState(est)
+function estPlanar = estimator3DToPlanarState(est, p)
 % Aggregate the physical four-leg estimator output into the planar effective
 % front/rear pair vocabulary without altering units or signal meaning.
 front = [1, 2];
@@ -144,4 +175,16 @@ estPlanar.meanLen = mean(est.legLen);
 estPlanar.meanLenRate = mean(est.legLenRate);
 estPlanar.relX = [mean(est.legForward(front)); mean(est.legForward(rear))];
 estPlanar.relVX = [mean(est.legForwardRate(front)); mean(est.legForwardRate(rear))];
+if isfield(est, 'massScaleEstimate') && isfinite(est.massScaleEstimate)
+    estPlanar.massScale = min(max(est.massScaleEstimate, 0.80), 1.20);
+else
+    estPlanar.massScale = 1.0;
+end
+estPlanar.footEdgeDistance = inf(4, 1);
+if est.stepKnown && isfinite(est.stepDist)
+    zDown = -sqrt(max(est.legLen.^2 - est.legForward.^2 - est.legLateral.^2, 0.0));
+    legRelBody = [est.legForward, est.legLateral, zDown] + p.skeleton.geometry.hipPositions;
+    footRelWorld = (est.rotationMatrix * legRelBody.').';
+    estPlanar.footEdgeDistance = est.stepDist + p.stepSensorX - footRelWorld(:, 1);
+end
 end

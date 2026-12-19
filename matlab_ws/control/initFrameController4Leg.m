@@ -8,4 +8,5 @@ ctrl.planar = initFrameController(cp);
 ctrl.mode = ctrl.planar.mode;
 ctrl.tMode = ctrl.planar.tMode;
 ctrl.faultReason = ctrl.planar.faultReason;
+ctrl.supervisor = initTachikomaModeManager(tachikomaModeConstants().driveCruise);
 end

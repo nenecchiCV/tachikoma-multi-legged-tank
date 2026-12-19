@@ -140,7 +140,7 @@ classdef frameEstimator3DTest < matlab.unittest.TestCase
             measVec = slPackFrameMeasurement3D(meas);
             estVec = slPackFrameEstimator3D(initFrameEstimator3D(p));
             out = slEstimator3DVector([estVec; measVec]);
-            testCase.verifySize(out, [99, 1]);
+            testCase.verifySize(out, [105, 1]);
             testCase.verifyTrue(all(isfinite(out)));
             unpacked = slUnpackFrameEstimator3D(out);
             testCase.verifyEqual(unpacked.jointPosition, meas.jointPosition, AbsTol=1e-3);

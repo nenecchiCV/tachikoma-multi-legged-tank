@@ -34,7 +34,7 @@ values.tachikomaLegActuatorVariant = 1.0;
 values.tachikomaWheelActuatorVariant = 4.0;
 values.tachikomaBodyDisturbanceParams = zeros(12, 1);
 values.tachikomaScenarioMeasurementVector = zeros(8, 1);
-values.tachikomaScenarioControllerVector = zeros(69, 1);
+values.tachikomaScenarioControllerVector = zeros(101, 1);
 
 names = fieldnames(values);
 for k = 1:numel(names)
