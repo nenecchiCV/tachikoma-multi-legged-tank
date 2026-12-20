@@ -1,0 +1,9 @@
+{
+  "generatedBy": "exportTachikomaCrossSimReferences",
+  "coordinateConvention": "x-forward/y-left/z-up",
+  "staticCase": "static",
+  "freefallCase": "freefall",
+  "freefallInitialHeight": 1,
+  "staticInitialHeight": 0.34,
+  "frameMass": 7.1400000000000006
+}

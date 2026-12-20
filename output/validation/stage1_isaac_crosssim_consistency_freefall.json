@@ -1,0 +1,100 @@
+{
+  "scenario": "freefall",
+  "steps": 15,
+  "final_height_isaac": 0.5511489510536194,
+  "final_height_simscape": 0.558690789080843,
+  "max_abs_height_error_m": 0.007541838027223635,
+  "final_height_error_m": -0.007541838027223635,
+  "max_projected_gravity_xy": 0.0,
+  "max_joint_motion_rad": 0.005023002624511719,
+  "reset_state": {
+    "root_height_m": 1.0,
+    "joint_positions": {
+      "front_left_hip_roll": 0.0,
+      "front_right_hip_roll": 0.0,
+      "rear_left_hip_roll": 0.0,
+      "rear_right_hip_roll": 0.0,
+      "front_left_hip_pitch": 0.6840812563896179,
+      "front_right_hip_pitch": 0.6840812563896179,
+      "rear_left_hip_pitch": -0.6840812563896179,
+      "rear_right_hip_pitch": -0.6840812563896179,
+      "front_left_knee_relative": -1.3681625127792358,
+      "front_right_knee_relative": -1.3681625127792358,
+      "rear_left_knee_relative": 1.3681625127792358,
+      "rear_right_knee_relative": 1.3681625127792358,
+      "front_left_wheel_spin": 0.0,
+      "front_right_wheel_spin": 0.0,
+      "rear_left_wheel_spin": 0.0,
+      "rear_right_wheel_spin": 0.0
+    },
+    "wheel_relative_to_hip_m": {
+      "front_left": [
+        -5.960464477539063e-08,
+        0.0,
+        -0.309999942779541
+      ],
+      "front_right": [
+        -5.960464477539063e-08,
+        0.0,
+        -0.309999942779541
+      ],
+      "rear_left": [
+        5.960464477539063e-08,
+        0.0,
+        -0.309999942779541
+      ],
+      "rear_right": [
+        5.960464477539063e-08,
+        0.0,
+        -0.309999942779541
+      ]
+    },
+    "leg_stiffness": 0.0,
+    "leg_damping": 0.0
+  },
+  "final_state": {
+    "root_height_m": 0.5511489510536194,
+    "joint_positions": {
+      "front_left_hip_roll": 5.245847506385459e-11,
+      "front_right_hip_roll": 5.2458232202567956e-11,
+      "rear_left_hip_roll": -3.0612061496793075e-11,
+      "rear_right_hip_roll": -3.061217945798944e-11,
+      "front_left_hip_pitch": 0.6839024424552917,
+      "front_right_hip_pitch": 0.6839024424552917,
+      "rear_left_hip_pitch": -0.6839024424552917,
+      "rear_right_hip_pitch": -0.6839024424552917,
+      "front_left_knee_relative": -1.3731855154037476,
+      "front_right_knee_relative": -1.3731855154037476,
+      "rear_left_knee_relative": 1.3731855154037476,
+      "rear_right_knee_relative": 1.3731855154037476,
+      "front_left_wheel_spin": 0.0067918747663497925,
+      "front_right_wheel_spin": 0.00679183891043067,
+      "rear_left_wheel_spin": -0.00679183891043067,
+      "rear_right_wheel_spin": -0.0067918747663497925
+    },
+    "wheel_relative_to_hip_m": {
+      "front_left": [
+        -0.0008323490619659424,
+        0.0,
+        -0.30936291813850403
+      ],
+      "front_right": [
+        -0.0008323490619659424,
+        0.0,
+        -0.30936291813850403
+      ],
+      "rear_left": [
+        0.0008323490619659424,
+        0.0,
+        -0.30936291813850403
+      ],
+      "rear_right": [
+        0.0008323490619659424,
+        0.0,
+        -0.30936291813850403
+      ]
+    },
+    "leg_stiffness": 0.0,
+    "leg_damping": 0.0
+  }
+}

@@ -4,8 +4,8 @@
 
 | 項目 | 値 |
 |---|---|
-| ステータス | 初版 |
-| 最終更新日 | 2026-12-08 |
+| ステータス | Stage 5 G3 検証済み |
+| 最終更新日 | 2026-12-16 |
 
 ## 検証ステージ
 
@@ -15,7 +15,7 @@
 | S2 走行開ループ相当 | 段差が遠い状態で車輪走行する | 1.5 m/s 級へ収束しピッチが小さい |
 | S3 統合シナリオ | 段差検出・屈み・跳躍・着地を連続実行する | 0.40 m 段差上で FINISH に到達 |
 | S4 推定分離 | 制御器呼び出し引数と配線を監査する | 真値信号が制御器・推定器へ入らない |
-| S5 ロバストネス | センサノイズの乱数シードを変える | 少なくとも連続複数シードで成功率を記録 |
+| S5 ロバストネス | センサノイズの乱数シードを変える | seed 1〜5 で FINISH・側壁非接触・着地後姿勢を記録 |
 
 ## 統合シナリオ評価指標
 
@@ -30,9 +30,26 @@
 
 ## 実施方法
 
-`matlab_ws/scenarios/run_step_jump_scenario.m` を実行し、`matlab_ws/results/` に MAT・PNG・サマリを出力する。同じアルゴリズムを共有する Simulink ハーネスは `matlab_ws/simulink/run_tachikoma_frame_closed_loop.m` が実行する。Simulink Test は本環境に未搭載のため、`matlab_ws/tests/test_step_jump_scenario.m` の MATLAB テストを初版の回帰手段とする。複数シード検証は `matlab_ws/scenarios/run_step_jump_validation.m` が実行し、結果を `step_jump_seed_summary.csv` へ出力する。
+Stage 5 の正本評価は `matlab_ws/evaluation/run_stage5_g3_validation.m` が実行し、seed 別ゲート CSV・A-4/A-2 包絡線図・信号分離監査テキスト・位相指標 MAT を出力する。高速なアルゴリズム回帰は `frameController4LegTest`・`frameEstimator3DTest`、ハーネス compile/信号境界は `threeDClosedLoopHarnessTest` が担う。
 
-## 2026-12-08 の実施結果
+従来の平面縮約 MIL は `matlab_ws/scenarios/run_step_jump_scenario.m`、Simulink ハーネスは `matlab_ws/simulink/run_tachikoma_frame_closed_loop.m` が実行する。平面 Multibody との比較手順は `docs/plan/12_stage3_g2_evaluation.md` に記録する。
+
+## 2026-12-16 の Stage 5 実施結果
+
+| 項目 | 結果 |
+|---|---:|
+| production seed 1〜5 の FINISH | 5/5 |
+| 最小脚先クリアランス | 0.0168 m |
+| 最大段差側壁水平接触力 | 0.0 N |
+| 着地後 roll/yaw 最大 | 1.55 deg / 3.13 deg |
+| FINISH 到達時刻 | 4.334〜4.429 s |
+| `frameController4LegTest` | 13/13 合格 |
+| `frameEstimator3DTest` | 8/8 合格 |
+| `threeDClosedLoopHarnessTest` | 2/2 合格（信号分離監査を含む） |
+
+S3〜S5 は 4脚3D production 実行で合格とする。詳細な判定表・平面比較・アクチュエータ包絡線評価は `docs/plan/15_stage5_g3_evaluation.md` を正本とする。
+
+## 2026-12-08 の平面縮約 MIL 実施結果
 
 | 項目 | 結果 |
 |---|---:|
@@ -45,4 +62,4 @@
 | Simulink ハーネス seed 1 | success、clearance 0.062 m、wallPeak 0.0 N |
 | script/Simulink 最大状態差 | 0.000e+00（最初の 6.0 s 比較） |
 
-初版の S3・S4・S5 はこの結果で合格とする。S1・S2 は統合シナリオ前半で同じ制御経路を通過しているが、単独試験としての分離は今後の課題とする。
+平面縮約 MIL の S3・S4・S5 はこの結果で合格とする。S1・S2 は統合シナリオ前半で同じ制御経路を通過しているが、単独試験としての分離は今後の課題とする。

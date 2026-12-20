@@ -26,7 +26,7 @@ g.machineHeightMax = 0.50;
 g.thighLength = 0.20;
 g.shinLength = 0.20;
 g.legLinkTotal = g.thighLength + g.shinLength;
-g.legRadialMin = 0.22;
+g.legRadialMin = 0.215; % m, rounded from 2*0.20*cos(115 deg/2) = 0.21492 m
 g.legRadialNominal = 0.31;
 g.legRadialMax = 0.39;
 g.wheelRadius = 0.03;
@@ -84,15 +84,17 @@ m.actuatorMassTotal = 4.50;
 skeleton.massBudget = m;
 
 legMasses = struct('hipCluster', 1.125, 'thigh', 0.11, ...
-    'shin', 0.09, 'wheelUnit', 0.08);
+    'shin', 0.09, 'wheelUnit', 0.085);
 bodyMasses = struct('torsoAssembly', 1.50);
 
 rNom = g.legRadialNominal;
 alphaNom = acos(rNom / (2 * g.thighLength));
 kneeOutward = 0.5 * g.thighLength * sin(alphaNom);
-bodies = struct('name', {}, 'mass', {}, 'com', {}, 'inertia', {}, 'shape', {});
+bodyDefs = cell(17, 1);
+bodyIndex = 0;
 
-bodies(end+1) = makeBody("torsoAssembly", bodyMasses.torsoAssembly, [0, 0, 0], ...
+bodyIndex = bodyIndex + 1;
+bodyDefs{bodyIndex} = makeBody("torsoAssembly", bodyMasses.torsoAssembly, [0, 0, 0], ...
     boxInertia(bodyMasses.torsoAssembly, g.bodyLength, g.bodyWidth, g.bodyHeight), ...
     "0.36 x 0.28 x 0.16 m rectangular torso assembly");
 
@@ -101,28 +103,33 @@ for leg = 1:4
     xSign = sign(hip(1));
     segmentX = hip(1) + xSign * kneeOutward;
 
-    bodies(end+1) = makeBody("hipCluster" + g.legNames(leg), legMasses.hipCluster, hip, ...
+    bodyIndex = bodyIndex + 1;
+    bodyDefs{bodyIndex} = makeBody("hipCluster" + g.legNames(leg), legMasses.hipCluster, hip, ...
         boxInertia(legMasses.hipCluster, 0.13, 0.12, 0.11), ...
         "three coaxial QDD actuators as a rectangular cluster");
 
     thighAxis = [xSign * sin(alphaNom), 0, -cos(alphaNom)];
     thighCom = [segmentX, hip(2), hip(3) - 0.25 * rNom];
-    bodies(end+1) = makeBody("thigh" + g.legNames(leg), legMasses.thigh, thighCom, ...
+    bodyIndex = bodyIndex + 1;
+    bodyDefs{bodyIndex} = makeBody("thigh" + g.legNames(leg), legMasses.thigh, thighCom, ...
         rodInertia(legMasses.thigh, g.thighLength, 0.018, thighAxis), ...
         "0.20 m slender carbon link");
 
     shinAxis = [-xSign * sin(alphaNom), 0, -cos(alphaNom)];
     shinCom = [segmentX, hip(2), hip(3) - 0.75 * rNom];
-    bodies(end+1) = makeBody("shin" + g.legNames(leg), legMasses.shin, shinCom, ...
+    bodyIndex = bodyIndex + 1;
+    bodyDefs{bodyIndex} = makeBody("shin" + g.legNames(leg), legMasses.shin, shinCom, ...
         rodInertia(legMasses.shin, g.shinLength, 0.015, shinAxis), ...
         "0.20 m slender carbon link");
 
     wheelCom = [hip(1), hip(2), hip(3) - rNom];
-    bodies(end+1) = makeBody("wheelUnit" + g.legNames(leg), legMasses.wheelUnit, wheelCom, ...
+    bodyIndex = bodyIndex + 1;
+    bodyDefs{bodyIndex} = makeBody("wheelUnit" + g.legNames(leg), legMasses.wheelUnit, wheelCom, ...
         cylinderInertiaY(legMasses.wheelUnit, g.wheelRadius, g.wheelWidth), ...
-        "60 mm cylindrical wheel unit with hub motor");
+        "60 mm cylindrical wheel unit with a 24 mm-class planetary hub drive");
 end
 
+bodies = vertcat(bodyDefs{:});
 skeleton.bodies = bodies;
 skeleton.legMasses = legMasses;
 skeleton.bodyMasses = bodyMasses;
@@ -188,8 +195,8 @@ planar.mFrame = skeleton.massFrame;
 planar.mFootPair = footPairMass;
 planar.mBody = skeleton.massFrame - 2 * footPairMass;
 planar.inertiaPitch = inertiaPitch;
-planar.effectiveMassDerivation = [ ...
+planar.effectiveMassDerivation = ...
     "mFootPair is the two-leg kinetic-energy equivalent mass for radial " + ...
     "extension at legNom. mBody is frame mass minus the front and rear " + ...
-    "effective pairs. inertiaPitch is the nominal rigid-body pitch inertia."];
+    "effective pairs. inertiaPitch is the nominal rigid-body pitch inertia.";
 end

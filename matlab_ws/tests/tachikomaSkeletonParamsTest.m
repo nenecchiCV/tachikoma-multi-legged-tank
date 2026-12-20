@@ -29,7 +29,7 @@ classdef tachikomaSkeletonParamsTest < matlab.unittest.TestCase
         function testPlanarEquivalentDerivation(testCase)
             skeleton = tachikomaSkeletonParams();
             planar = skeleton.planar;
-            testCase.verifyEqual(planar.legMin, 0.22, AbsTol=1e-12);
+            testCase.verifyEqual(planar.legMin, 0.215, AbsTol=1e-12);
             testCase.verifyEqual(planar.legNom, 0.31, AbsTol=1e-12);
             testCase.verifyEqual(planar.legMax, 0.39, AbsTol=1e-12);
             testCase.verifyEqual(planar.hipX, 0.18, AbsTol=1e-12);

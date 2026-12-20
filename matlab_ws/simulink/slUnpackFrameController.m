@@ -8,13 +8,19 @@ ctrl.zGround = v(3);
 ctrl.zRef = v(4);
 ctrl.vDes = v(5);
 ctrl.thetaRef = v(6);
-ctrl.boostCount = v(7);
-ctrl.flightCount = v(8);
-ctrl.landCount = v(9);
+ctrl.wheelInt = v(7);
+ctrl.relXLandFront = v(8);
+ctrl.relXLandRear = v(9);
 ctrl.relXLand = v(10);
-ctrl.finishTime = v(11);
-if ctrl.finishTime < 0
-    ctrl.finishTime = NaN;
+ctrl.landEntryZ = v(11);
+if ctrl.landEntryZ < 0
+    ctrl.landEntryZ = NaN;
 end
+if numel(v) >= 12 && isfinite(v(12))
+    ctrl.wheelLossScale = v(12);
+else
+    ctrl.wheelLossScale = 1.0;
+end
+ctrl.finishTime = NaN;
 ctrl.faultReason = "";
 end
