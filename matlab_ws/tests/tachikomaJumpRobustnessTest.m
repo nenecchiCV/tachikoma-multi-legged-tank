@@ -95,6 +95,104 @@ classdef tachikomaJumpRobustnessTest < matlab.unittest.TestCase
             [~, uNominal, ~] = updateFrameController(ctrl, est, 0.001, p, cp);
             testCase.verifyEqual(sum(uScaled(1:2)) / sum(uNominal(1:2)), 0.95, AbsTol=1e-12);
         end
+
+        function testAdaptationIsNeutralAtNominal(testCase)
+            cp = tachikomaController4LegParams('multibody');
+            est = struct('massScaleEstimate', 1.0);
+            cpEff = applyJumpRobustnessAdaptation4Leg(cp, est, 1.0);
+            testCase.verifyEqual(cpEff.vJump, cp.vJump, AbsTol=1e-12);
+            testCase.verifyEqual(cpEff.landAbsorbLen, cp.landAbsorbLen, AbsTol=1e-12);
+            testCase.verifyEqual(cpEff.landAbsorbTime, cp.landAbsorbTime, AbsTol=1e-12);
+            testCase.verifyEqual(cpEff.jumpWheelForceMax, cp.jumpWheelForceMax, AbsTol=1e-12);
+            testCase.verifyEqual(cpEff.boostRearSwingFF, cp.boostRearSwingFF, AbsTol=1e-12);
+        end
+
+        function testLowFrictionAdaptationReachesTargets(testCase)
+            cp = tachikomaController4LegParams('multibody');
+            est = struct('massScaleEstimate', 1.0);
+            cpEff = applyJumpRobustnessAdaptation4Leg(cp, est, cp.frictionAdaptLowScale);
+            testCase.verifyEqual(cpEff.vJump, cp.vJumpLowFriction, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.landAbsorbLen, cp.landAbsorbLenLowFriction, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.landAbsorbTime, cp.landAbsorbTimeLowFriction, AbsTol=1e-9);
+            testCase.verifyGreaterThan(cpEff.boostRearSwingFF, cp.boostRearSwingFF);
+        end
+
+        function testHighFrictionAdaptationReachesTargets(testCase)
+            cp = tachikomaController4LegParams('multibody');
+            est = struct('massScaleEstimate', 1.0);
+            cpEff = applyJumpRobustnessAdaptation4Leg(cp, est, cp.frictionAdaptHighScale);
+            testCase.verifyEqual(cpEff.landAbsorbLen, cp.landAbsorbLenHighFriction, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.jumpWheelForceMax, cp.jumpWheelForceMaxHighFriction, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.vJump, cp.vJumpHighFriction, AbsTol=1e-9);
+        end
+
+        function testHeavyMassAdaptationReachesTargets(testCase)
+            cp = tachikomaController4LegParams('multibody');
+            est = struct('massScaleEstimate', cp.heavyMassAdaptFullScale);
+            cpEff = applyJumpRobustnessAdaptation4Leg(cp, est, 1.0);
+            testCase.verifyEqual(cpEff.vJump, cp.vJumpHeavyMass, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.landAbsorbLen, cp.landAbsorbLenHeavyMass, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.landAbsorbTime, cp.landAbsorbTime, AbsTol=1e-12);
+        end
+
+        function testLightMassAdaptationKeepsFastAbsorption(testCase)
+            cp = tachikomaController4LegParams('multibody');
+            est = struct('massScaleEstimate', cp.lightMassAdaptFullScale);
+            cpEff = applyJumpRobustnessAdaptation4Leg(cp, est, 1.0);
+            testCase.verifyEqual(cpEff.landAbsorbTime, cp.landAbsorbTimeLightMass, AbsTol=1e-9);
+            testCase.verifyEqual(cpEff.landAbsorbLen, cp.landAbsorbLen, AbsTol=1e-12);
+        end
+
+        function testLandingReferenceStartsAtEntryHeight(testCase)
+            p = tachikomaFrameParams();
+            cp = tachikomaControllerParams('multibody');
+            zNominal = p.legNom;
+            est = planarJumpEstimatorState(p);
+            est.stepHeight = 0.40;
+            est.z = 0.40 + zNominal + 0.05;
+
+            ctrl = initFrameController(cp);
+            ctrl.mode = cp.modeLand;
+            ctrl.tMode = -0.001; % updateFrameController advances tMode by dt before use
+            ctrl.zGround = 0.40;
+            ctrl.landEntryZ = est.z;
+            [~, ~, infoEntry] = updateFrameController(ctrl, est, 0.001, p, cp);
+            zLandStart = min(max(ctrl.landEntryZ, ctrl.zGround + zNominal), ...
+                ctrl.zGround + zNominal + cp.landEntryHeightMargin);
+            testCase.verifyEqual(infoEntry.zRef, zLandStart, AbsTol=1e-9);
+
+            ctrl = initFrameController(cp);
+            ctrl.mode = cp.modeLand;
+            ctrl.tMode = cp.landAbsorbTime - 0.001;
+            ctrl.zGround = 0.40;
+            ctrl.landEntryZ = est.z;
+            [~, ~, infoAbsorbed] = updateFrameController(ctrl, est, 0.001, p, cp);
+            testCase.verifyEqual(infoAbsorbed.zRef, ctrl.zGround + cp.landAbsorbLen, AbsTol=1e-9);
+        end
+
+        function testSpeedReferenceRespectsDecelerationLimit(testCase)
+            p = tachikomaFrameParams();
+            cp = tachikomaControllerParams('multibody');
+            cp.vDesDecelMax = 1.0;
+            est = planarJumpEstimatorState(p);
+            ctrl = initFrameController(cp);
+            ctrl.mode = cp.modeFinish;
+            ctrl.vDes = 1.0;
+            dt = 0.002;
+            [ctrlNext, ~, info] = updateFrameController(ctrl, est, dt, p, cp);
+            testCase.verifyEqual(info.vDes, 1.0 - cp.vDesDecelMax * dt, AbsTol=1e-12);
+            testCase.verifyEqual(ctrlNext.vDes, info.vDes, AbsTol=1e-12);
+        end
+
+        function testProductionRobustnessParameterContract(testCase)
+            cp = tachikomaController4LegParams('multibody');
+            testCase.verifyTrue(cp.useJumpRobustnessAdaptation);
+            testCase.verifyEqual(cp.vDesDecelMax, 1.0, AbsTol=1e-12);
+            testCase.verifyEqual(cp.massScalePitchCompensationGain, 0.5, AbsTol=1e-12);
+            testCase.verifyEqual(cp.vLandHighFriction, cp.vLand, AbsTol=1e-12);
+            testCase.verifyEqual(cp.rollKdLowFriction, cp.rollKd, AbsTol=1e-12);
+            testCase.verifyEqual(cp.rollLateralKpLowFriction, cp.rollLateralKp, AbsTol=1e-12);
+        end
     end
 end
 

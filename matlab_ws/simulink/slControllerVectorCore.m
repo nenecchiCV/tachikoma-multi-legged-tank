@@ -6,10 +6,10 @@ function out = slControllerVectorCore(in, variant)
 %   parameter set ('frame' for the reduced-order plant, 'multibody' for the
 %   planar multibody plant overrides).
 
-ctrlVec = in(1:11);
-estVec = in(12:52);
-uPrev = in(53:58);
-t = in(59);
+ctrlVec = in(1:12);
+estVec = in(13:53);
+uPrev = in(54:59);
+t = in(60);
 dt = 0.0005;
 controlDecimation = 2;
 
@@ -27,10 +27,10 @@ else
     info = struct('mode', ctrl.mode, 'zRef', ctrl.zRef, 'vDes', ctrl.vDes);
 end
 
-out = zeros(20, 1);
-out(1:11) = slPackFrameController(ctrlNext);
-out(12:17) = u;
-out(18) = info.mode;
-out(19) = info.zRef;
-out(20) = info.vDes;
+out = zeros(21, 1);
+out(1:12) = slPackFrameController(ctrlNext);
+out(13:18) = u;
+out(19) = info.mode;
+out(20) = info.zRef;
+out(21) = info.vDes;
 end

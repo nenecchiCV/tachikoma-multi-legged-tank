@@ -39,6 +39,7 @@ switch ctrl.mode
         if ctrl.tMode > cp.minFlightTime && est.anyContact
             ctrl = enterMode(ctrl, cp.modeLand);
             ctrl.zGround = est.stepHeight;
+            ctrl.landEntryZ = est.z;
             ctrl.relXLandFront = est.relX(1);
             ctrl.relXLandRear = est.relX(2);
             ctrl.relXLand = mean(est.relX);
@@ -135,12 +136,18 @@ switch ctrl.mode
         vDesTarget = cp.flightSpeedTarget;
 
     case cp.modeLand
+        zLandTarget = ctrl.zGround + cp.landAbsorbLen;
+        zLandStart = ctrl.zGround + zNominal;
+        if isfield(ctrl, 'landEntryZ') && isfinite(ctrl.landEntryZ)
+            zLandStart = min(max(ctrl.landEntryZ, zLandStart), ...
+                zLandStart + cp.landEntryHeightMargin);
+        end
         if ctrl.tMode < cp.landAbsorbTime
-            zRef = ctrl.zGround + cp.landAbsorbLen;
+            s = min(max(ctrl.tMode / cp.landAbsorbTime, 0), 1);
+            zRef = zLandStart + (zLandTarget - zLandStart) * 0.5 * (1 - cos(pi * s));
         else
             s = min((ctrl.tMode - cp.landAbsorbTime) / 0.25, 1);
-            zRef = ctrl.zGround + cp.landAbsorbLen + ...
-                (zNominal - cp.landAbsorbLen) * 0.5 * (1 - cos(pi * s));
+            zRef = zLandTarget + (zNominal - cp.landAbsorbLen) * 0.5 * (1 - cos(pi * s));
         end
         if ctrl.tMode < cp.landSpeedHoldTime
             vDesTarget = cp.vLand;
@@ -447,21 +454,6 @@ loss = cp.wheelCoulombForceTotal * tanh(speed / 0.02) + ...
     cp.wheelViscousForceTotal * speed;
 end
 
-function scaleUse = deadbandedWheelLossScale(scale, cp)
-scaleUse = 1.0;
-delta = scale - 1.0;
-deadband = 0.0;
-if isfield(cp, 'wheelLossScaleDeadband')
-    deadband = max(cp.wheelLossScaleDeadband, 0.0);
-end
-if abs(delta) > deadband
-    outerBand = 2.0 * deadband;
-    blend = min(max((abs(delta) - deadband) / max(outerBand - deadband, 1e-9), 0.0), 1.0);
-    blend = blend * blend * (3.0 - 2.0 * blend);
-    scaleUse = 1.0 + delta * blend;
-end
-scaleUse = min(max(scaleUse, 0.40), 2.50);
-end
 
 function [pf, pr] = stanceLegForces(est, p, cp, zRef, thetaRef, azMin, azMax, fwTotal, pitchKpUse, pitchKdUse)
 azDes = cp.heightKp * (zRef - est.z) - cp.heightKd * est.vz;

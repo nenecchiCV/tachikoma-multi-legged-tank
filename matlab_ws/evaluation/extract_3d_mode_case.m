@@ -61,6 +61,6 @@ state.jointVelocity = jointVelocity;
 state.wheelRate = wheelRate;
 state.actuatorTorque = actTorque;
 state.estVector = result.estState.Data(idxEst, :).';
-state.ctrlVector = [result.ctrlOut.Data(idxCtrl, 1:11).'; ...
-    result.ctrlOut.Data(idxCtrl, 53:58).'];
+state.ctrlVector = [result.ctrlOut.Data(idxCtrl, 1:12).'; ...
+    result.ctrlOut.Data(idxCtrl, 54:59).'];
 end

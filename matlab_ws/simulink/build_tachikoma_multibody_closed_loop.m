@@ -47,10 +47,10 @@ add_block('simulink/Signal Routing/Selector',[modelName '/estimated pitch select
     'IndexOptionArray',{'Index vector (dialog)'},'IndexParamArray',{'3'}, ...
     'InputPortWidth','41','Position',[450 235 500 265]);
 addInterpreted(modelName,'Sensor-only Estimator','slEstimatorVector',41,[290 260 380 340]);
-addInterpreted(modelName,'Jump Controller (1 kHz)','slMultibodyControllerVector',20,[290 390 380 520]);
+addInterpreted(modelName,'Jump Controller (1 kHz)','slMultibodyControllerVector',21,[290 390 380 520]);
 addInterpreted(modelName,'actuator command out','slCtrlUOut',6,[450 455 520 495]);
 addInterpreted(modelName,'force to joint torque conversion','slPlanarForceCommandVector',16,[290 80 380 160]);
-addInterpreted(modelName,'controller state out','slCtrlStateOut',11,[450 390 520 425]);
+addInterpreted(modelName,'controller state out','slCtrlStateOut',12,[450 390 520 425]);
 addInterpreted(modelName,'mode out','slCtrlModeOut',1,[450 525 520 550]);
 
 add_line(modelName,'planar multibody plant/1','measurement source mux/1','autorouting','on');

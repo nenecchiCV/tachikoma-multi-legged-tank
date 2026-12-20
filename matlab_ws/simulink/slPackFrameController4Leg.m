@@ -5,12 +5,7 @@ function v = slPackFrameController4Leg(ctrl)
 %   high-level mode manager state.
 
 v = zeros(18, 1);
-v(1:11) = slPackFrameController(ctrl.planar);
-if isfield(ctrl.planar, 'wheelLossScale')
-    v(12) = ctrl.planar.wheelLossScale;
-else
-    v(12) = 1.0;
-end
+v(1:12) = slPackFrameController(ctrl.planar);
 if isfield(ctrl, 'supervisor') && ~isempty(ctrl.supervisor)
     supervisor = ctrl.supervisor;
 else

@@ -24,7 +24,7 @@ cp.wheelFrictionFFGain = 0.70;
 cp.wheelKi = 90.0;
 cp.wheelIntMax = 0.60;
 cp.vDesAccelMax = 1.0;
-cp.vDesDecelMax = 2.0;
+cp.vDesDecelMax = 1.0;
 cp.driveProfileEnable = false;
 cp.driveProfileTime = [0.0, 1.0, 2.0, 3.0];
 cp.driveProfileSpeed = [0.0, cp.vDrive, cp.vDrive, 0.0];
@@ -39,6 +39,7 @@ cp.useRealArmPitchDistribution = true;
 % Stage-5 3-D jump tuning. These values are intentionally applied only to
 % the independent-four-leg controller; the planar Stage-3 regression keeps
 % its validated parameter set in tachikomaControllerParams.
+cp.vJump = 1.0;                  % m/s, nominal approach speed; low friction/heavy mass adapt upward
 cp.zCrouch = 0.26;
 cp.crouchPitchTarget = 0.30;
 cp.jumpFootBackFront = -0.03;
@@ -67,6 +68,9 @@ cp.landLenRecoverStart = 0.245;
 cp.landLenRecoverFootGain = 8.0;
 cp.landLenRecoverFootMax = 0.18;
 cp.landAirExtendLen = 0.34;    % m, direct non-contact pair target during LAND
+cp.massScaleCompensationGainHeavy = 0.5; % force compensation beyond the mass-estimate deadband
+cp.massScalePitchCompensationGain = 0.5; % light-mass pitch-moment compensation beyond the deadband
+cp.massScalePitchCompensationGainHeavy = 0.0;
 cp.rollKp = 70.0;
 cp.rollKd = 16.0;
 cp.rollMomentMax = 15.0;
@@ -74,6 +78,7 @@ cp.rollForceBiasMaxFrac = 0.70;
 cp.rollLateralKp = 20.0;
 cp.rollLateralKd = 24.0;
 cp.rollLateralForceMax = 30.0;
+cp.lateralVelocityDamping = 40.0; % N per (m/s), dissipative lateral foot-force feedback
 
 % Hip-roll joints keep the neutral lateral stance width when not otherwise
 % loaded. This is a direct joint-level torque overlay on the force Jacobian.

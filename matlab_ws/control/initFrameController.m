@@ -13,6 +13,7 @@ ctrl.wheelLossScale = 1.0;
 ctrl.relXLandFront = 0.0;
 ctrl.relXLandRear = 0.0;
 ctrl.relXLand = 0.0;
+ctrl.landEntryZ = NaN;
 ctrl.finishTime = NaN;
 ctrl.faultReason = "";
 end

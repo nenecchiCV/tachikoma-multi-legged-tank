@@ -45,7 +45,7 @@ deltaFw = min(max(deltaFw, -cp.yawForceBiasMax), cp.yawForceBiasMax);
 
 lateralVelocityForce = 0.0;
 if isfield(cp, 'lateralVelocityDamping')
-    lateralVelocityForce = cp.lateralVelocityDamping * est.vy;
+    lateralVelocityForce = -cp.lateralVelocityDamping * est.vy;
 end
 lateralRollTotal = cp.rollLateralKp * est.roll + cp.rollLateralKd * est.rollRate + ...
     lateralVelocityForce;
@@ -161,11 +161,12 @@ if lateralRollTotal ~= 0.0
 end
 
 hipRollAngleRef = 0.0;
-captureModeActive = mode == cp.modeBoost || mode == cp.modeFlight || mode == cp.modeLand;
+captureModeActive = mode == cp.modeBoost || mode == cp.modeFlight || ...
+    mode == cp.modeLand || mode == cp.modeFinish;
 if captureModeActive && isfield(cp, 'hipRollLateralVelocityGain') && cp.hipRollLateralVelocityGain ~= 0.0
-    % Capture placement is a boost/flight/landing behavior. Keeping it active
-    % in drive/crouch makes the sensitive hip-roll width loop chase lateral
-    % velocity integration noise before there is a real capture requirement.
+    % Capture placement is a boost/flight/landing/finish behavior. Keeping it
+    % active in drive/crouch makes the sensitive hip-roll width loop chase
+    % lateral velocity integration noise before there is a real capture requirement.
     hipRollAngleRef = cp.hipRollLateralVelocityGain * est.vy;
     refMax = 0.20;
     if isfield(cp, 'hipRollAngleRefMax')

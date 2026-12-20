@@ -22,17 +22,20 @@ function cp = applyScenarioControllerVector(cp, v)
 %   79:80 light-mass force/pitch compensation gains,
 %   81:82 heavy-mass force/pitch compensation gains, 83 nominal deadband,
 %   84:92 boost vertical/pitch/swing control, 93:95 crouch and traction,
-%   96:99 landing blend and flight swing-feedback fade, 100 friction deadband, 101 estimation start time.
+%   96:99 landing blend and flight swing-feedback fade, 100 friction deadband, 101 estimation start time,
+%   102:112 mass/friction jump-robustness adaptation enable, reference scales,
+%   and adaptive parameter targets, 113:116 additional low-friction/heavy-mass
+%   jump-speed and lateral targets, 117 low-friction lateral velocity damping.
 %   The zero vector is the production default and leaves CP unchanged.
 
 if numel(v) < 1 || v(1) == 0
     return;
 end
 v = v(:);
-if numel(v) < 101
+if numel(v) < 117
     defaults = packScenarioControllerVector(cp, struct());
     firstMissing = numel(v) + 1;
-    v(end+1:101) = defaults(firstMissing:101);
+    v(end+1:117) = defaults(firstMissing:117);
 end
 
 cp.vDrive = v(2);
@@ -133,4 +136,20 @@ cp.flightSwingOmegaHoldTime = v(98);
 cp.flightSwingOmegaFadeTime = v(99);
 cp.wheelLossScaleDeadband = v(100);
 cp.wheelLossEstimateMinTime = v(101);
+cp.useJumpRobustnessAdaptation = logical(v(102));
+cp.frictionAdaptLowScale = v(103);
+cp.frictionAdaptHighScale = v(104);
+cp.boostRearSwingFFLowFriction = v(105);
+cp.yawKdLowFriction = v(106);
+cp.jumpWheelForceMaxHighFriction = v(107);
+cp.boostFrontSwingFFHighFriction = v(108);
+cp.vJumpHighFriction = v(109);
+cp.landAbsorbLenLowFriction = v(110);
+cp.landAbsorbLenHeavyMass = v(111);
+cp.heavyMassAdaptFullScale = v(112);
+cp.rollKdLowFriction = v(113);
+cp.rollLateralKpLowFriction = v(114);
+cp.vJumpLowFriction = v(115);
+cp.vJumpHeavyMass = v(116);
+cp.lateralVelocityDampingLowFriction = v(117);
 end

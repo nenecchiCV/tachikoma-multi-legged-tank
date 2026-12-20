@@ -25,9 +25,10 @@ supervisorEstStatus = struct('jumpActive', jumpActive, ...
 [ctrl.supervisor, supervisorStatus] = updateTachikomaModeManager( ...
     ctrl.supervisor, supervisorCommand, supervisorEstStatus, dt);
 
+cpEffective = applyJumpRobustnessAdaptation4Leg(cp, est, ctrl.planar.wheelLossScale);
 estPlanar = estimator3DToPlanarState(est, p);
-[ctrl.planar, uPairPlanar, infoPlanar] = updateFrameController(ctrl.planar, estPlanar, dt, p, cp);
-cpArm = cp;
+[ctrl.planar, uPairPlanar, infoPlanar] = updateFrameController(ctrl.planar, estPlanar, dt, p, cpEffective);
+cpArm = cpEffective;
 if ctrl.planar.mode == cp.modeBoost
     cpArm.useRealArmPitchDistribution = false;
 end
@@ -52,7 +53,7 @@ elseif ctrl.planar.mode == cp.modeLand && isfinite(cp.landAirExtendLen)
         flightLenTarget = struct('target', landLen, 'rate', landRate);
     end
 end
-forceDist = distributePairCommand4Leg(uPair, est, cp, flightLenTarget, horizontalPlan, ctrl.planar.mode);
+forceDist = distributePairCommand4Leg(uPair, est, cpEffective, flightLenTarget, horizontalPlan, ctrl.planar.mode);
 forceCmd = struct();
 forceCmd.extensionForce = forceDist.extensionForce;
 forceCmd.horizontalForce = forceDist.horizontalForce;
@@ -65,7 +66,7 @@ end
 euler = [est.roll; est.pitch; est.yaw];
 cmdBusPure = fourLegForceCommandToJointBus(forceCmd, est.jointPosition, ...
     est.jointVelocity, euler, p.skeleton.geometry.thighLength, ...
-    p.skeleton.geometry.wheelRadius, cp);
+    p.skeleton.geometry.wheelRadius, cpEffective);
 mitCommand = tachikomaTorqueCommandToMitBus(cmdBusPure, est.jointPosition, ...
     est.jointVelocity, zeros(4, 1));
 cmdBus = tachikomaMitBusToTorqueCommand(mitCommand, est.jointPosition, ...
@@ -104,6 +105,7 @@ info.mitCommand = mitCommand;
 info.distribution = forceDist;
 info.armDistribution = armDistribution;
 info.pairCommandPlanar = uPairPlanar;
+info.controllerEffective = cpEffective;
 info.estimatorPlanar = estPlanar;
 end
 

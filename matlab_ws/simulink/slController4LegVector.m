@@ -1,7 +1,8 @@
 function out = slController4LegVector(in)
 %SLCONTROLLER4LEGVECTOR Vector-input wrapper for the 4-leg controller.
 %   Input is [controllerState(18); estimator3D(105); previousTorque(16); time]
-%   optionally followed by the 101-element scenario controller vector.
+%   optionally followed by the scenario controller vector (101 elements in
+%   legacy inputs, 117 elements in the current layout).
 %   Output keeps the legacy first 52 channels as [planarControllerState(11);
 %   torqueCommand(16); pairCommand(6); perLegForce(16); mode; zRef; vDes],
 %   then appends supervisoryState(6) and supervisoryMode.
@@ -10,9 +11,9 @@ ctrlVec = in(1:18);
 estVec = in(19:123);
 torquePrev = in(124:139);
 t = in(140);
-scenarioVec = zeros(101, 1);
-if numel(in) >= 241
-    scenarioVec = in(141:241);
+scenarioVec = zeros(117, 1);
+if numel(in) > 140
+    scenarioVec = in(141:end);
 end
 dt = 0.0005;
 controlDecimation = 2;
@@ -40,8 +41,7 @@ else
 end
 
 out = zeros(60, 1);
-out(1:11) = slPackFrameController(ctrlNext.planar);
-out(12) = ctrlNext.planar.wheelLossScale;
+out(1:12) = slPackFrameController(ctrlNext.planar);
 out(13:28) = torque;
 out(29:34) = pairCommand;
 out(35:50) = perLegForce;

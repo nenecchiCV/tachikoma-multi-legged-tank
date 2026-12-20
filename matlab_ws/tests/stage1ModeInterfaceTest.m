@@ -143,14 +143,14 @@ classdef stage1ModeInterfaceTest < matlab.unittest.TestCase
             ctrl = initFrameController4Leg(cp);
             in = [slPackFrameController4Leg(ctrl); slPackFrameEstimator3D(est); zeros(16, 1); 0.0; zeros(69, 1)];
             out = slController4LegVector(in);
-            testCase.verifyEqual(numel(out), 59);
-            testCase.verifyTrue(all(isfinite(out(1:59))));
-            testCase.verifyEqual(out(59), tachikomaModeConstants().driveCruise);
-            ctrlVectorFromOutput = [out(1:11); out(53:58)];
+            testCase.verifyEqual(numel(out), 60);
+            testCase.verifyTrue(all(isfinite(out(1:60))));
+            testCase.verifyEqual(out(60), tachikomaModeConstants().driveCruise);
+            ctrlVectorFromOutput = [out(1:12); out(54:59)];
             ctrlRoundTrip = slUnpackFrameController4Leg(ctrlVectorFromOutput);
-            testCase.verifyEqual(ctrlRoundTrip.planar.mode, out(50));
-            testCase.verifyEqual(ctrlRoundTrip.supervisor.mode, out(59));
-            testCase.verifyEqual(numel(slPackFrameController4Leg(ctrlRoundTrip)), 17);
+            testCase.verifyEqual(ctrlRoundTrip.planar.mode, out(51));
+            testCase.verifyEqual(ctrlRoundTrip.supervisor.mode, out(54));
+            testCase.verifyEqual(numel(slPackFrameController4Leg(ctrlRoundTrip)), 18);
         end
 
         function testContactForceQpBenchmarkContract(testCase)

@@ -33,7 +33,7 @@ for k = 1:numel(names)
     merged.(names{k}) = overrides.(names{k});
 end
 
-v = zeros(101, 1);
+v = zeros(117, 1);
 v(1) = 1.0;
 v(2) = merged.vDrive;
 v(3) = merged.vJump;
@@ -148,4 +148,20 @@ v(98) = merged.flightSwingOmegaHoldTime;
 v(99) = merged.flightSwingOmegaFadeTime;
 v(100) = merged.wheelLossScaleDeadband;
 v(101) = merged.wheelLossEstimateMinTime;
+v(102) = double(merged.useJumpRobustnessAdaptation);
+v(103) = merged.frictionAdaptLowScale;
+v(104) = merged.frictionAdaptHighScale;
+v(105) = merged.boostRearSwingFFLowFriction;
+v(106) = merged.yawKdLowFriction;
+v(107) = merged.jumpWheelForceMaxHighFriction;
+v(108) = merged.boostFrontSwingFFHighFriction;
+v(109) = merged.vJumpHighFriction;
+v(110) = merged.landAbsorbLenLowFriction;
+v(111) = merged.landAbsorbLenHeavyMass;
+v(112) = merged.heavyMassAdaptFullScale;
+v(113) = merged.rollKdLowFriction;
+v(114) = merged.rollLateralKpLowFriction;
+v(115) = merged.vJumpLowFriction;
+v(116) = merged.vJumpHeavyMass;
+v(117) = merged.lateralVelocityDampingLowFriction;
 end

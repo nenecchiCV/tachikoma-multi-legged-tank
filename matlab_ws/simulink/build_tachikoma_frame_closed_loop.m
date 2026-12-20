@@ -71,9 +71,9 @@ add_block('simulink/Signal Routing/Mux', [modelName '/controller input mux'], ..
 addInterpreted(modelName, 'Frame Plant (2 kHz)', 'slPlantStepVector', 20, [300 85 380 145]);
 addInterpreted(modelName, 'Sensor Model', 'slSensorVector', 21, [300 175 380 255]);
 addInterpreted(modelName, 'Sensor-only Estimator', 'slEstimatorVector', 41, [300 305 380 365]);
-addInterpreted(modelName, 'Jump Controller (1 kHz)', 'slControllerVector', 20, [300 425 380 535]);
+addInterpreted(modelName, 'Jump Controller (1 kHz)', 'slControllerVector', 21, [300 425 380 535]);
 
-addInterpreted(modelName, 'controller state out', 'slCtrlStateOut', 11, [460 390 540 430]);
+addInterpreted(modelName, 'controller state out', 'slCtrlStateOut', 12, [460 390 540 430]);
 addInterpreted(modelName, 'actuator command out', 'slCtrlUOut', 6, [460 465 540 505]);
 addInterpreted(modelName, 'mode out', 'slCtrlModeOut', 1, [460 545 540 575]);
 addInterpreted(modelName, 'height reference out', 'slCtrlZRefOut', 1, [460 590 540 620]);

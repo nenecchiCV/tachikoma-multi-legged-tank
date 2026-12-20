@@ -142,5 +142,9 @@ ctrl.zRef = cp.zCrouch;
 ctrl.vDes = cp.vJump;
 ctrl.thetaRef = cp.boostPitchTarget;
 ctrl.wheelInt = 0.0;
-state.ctrlVector = slPackFrameController(ctrl);
+ctrl4Leg = initFrameController4Leg(cp);
+ctrl4Leg.planar = ctrl;
+ctrl4Leg.mode = ctrl.mode;
+ctrl4Leg.tMode = ctrl.tMode;
+state.ctrlVector = slPackFrameController4Leg(ctrl4Leg);
 end

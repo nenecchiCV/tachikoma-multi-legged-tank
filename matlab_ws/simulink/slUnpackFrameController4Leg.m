@@ -2,12 +2,7 @@ function ctrl = slUnpackFrameController4Leg(v)
 %SLUNPACKFRAMECONTROLLER4LEG Unpack planar jump and supervisory state.
 
 ctrl = struct();
-ctrl.planar = slUnpackFrameController(v(1:11));
-if numel(v) >= 12
-    ctrl.planar.wheelLossScale = v(12);
-else
-    ctrl.planar.wheelLossScale = 1.0;
-end
+ctrl.planar = slUnpackFrameController(v(1:min(12, numel(v))));
 ctrl.mode = ctrl.planar.mode;
 ctrl.tMode = ctrl.planar.tMode;
 ctrl.faultReason = ctrl.planar.faultReason;

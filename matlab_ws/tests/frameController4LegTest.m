@@ -281,9 +281,9 @@ classdef frameController4LegTest < matlab.unittest.TestCase
             estVec = slPackFrameEstimator3D(est);
             ctrlVec = slPackFrameController4Leg(initFrameController4Leg(tachikomaController4LegParams('multibody')));
             out = slController4LegVector([ctrlVec; estVec; zeros(16, 1); 0.0]);
-            testCase.verifySize(out, [59, 1]);
+            testCase.verifySize(out, [60, 1]);
             testCase.verifyTrue(all(isfinite(out)));
-            testCase.verifyEqual(out(56), tachikomaController4LegParams('multibody').modeDrive);
+            testCase.verifyEqual(out(51), tachikomaController4LegParams('multibody').modeDrive);
         end
     end
 end
