@@ -49,7 +49,7 @@ target = default + action × scale
 - `scale = 0.15` rad（学習時と同一）
 - `default` はデフォルト関節角度（Isaac Lab の `use_default_offset=True` に対応）
 - 行動は MIT モード形式（#43）に準拠し、安全層を通してから実行層に渡す
-- ポリシーは 50 Hz、MIT モードの PD トルクは 200 Hz（Isaac Lab の物理ステップ 5 ms と同一）で更新する
+- ポリシーは 50 Hz、MIT モードの PD トルクは 200 Hz（Isaac Lab の物理ステップ 5 ms と同一）で更新する。Isaac 側アクチュエータモデルの更新間隔 `update_dt` は環境設定が `sim.dt` から設定する
 
 ## 安全層
 

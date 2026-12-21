@@ -225,6 +225,9 @@ class TachikomaStandingEnvCfg(ManagerBasedRLEnvCfg):
         self.episode_length_s = 10.0
         self.sim.dt = 0.005
         self.sim.render_interval = self.decimation
+        # Isaac Lab evaluates the actuator models once per physics step.
+        for actuator in self.scene.robot.actuators.values():
+            actuator.update_dt = self.sim.dt
         self.sim.physics_material = self.scene.terrain.physics_material
         self.sim.physx.gpu_max_rigid_patch_count = 10 * 2**15
         if self.scene.contact_forces is not None:
