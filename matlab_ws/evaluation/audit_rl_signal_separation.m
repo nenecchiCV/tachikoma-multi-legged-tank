@@ -2,8 +2,9 @@ function report = audit_rl_signal_separation(rootDir, modelName)
 %AUDIT_RL_SIGNAL_SEPARATION Audit truth/measurement boundaries for the RL harness.
 %   Source audit: the observation construction, policy inference, safety
 %   layer, controller, and walking estimator chain must not reference plant
-%   truth or terrain truth. Model audit: the plant truth z fanout of the RL
-%   harness must reach only the root z logging port. This extends
+%   truth or terrain truth. Model audit: the raw sens output may reach only
+%   the sensor-model mux and its logging port, and the plant truth z may
+%   reach only the root z logging port. This extends
 %   audit_3d_signal_separation to the issue-#49/#52 walking chain.
 
 if nargin < 1
@@ -19,6 +20,8 @@ files = [ ...
     string(fullfile(rootDir, 'rl', 'applyWalkingSafetyLayer.m')), ...
     string(fullfile(rootDir, 'rl', 'updateStandingRlController.m')), ...
     string(fullfile(rootDir, 'rl', 'initStandingRlController.m')), ...
+    string(fullfile(rootDir, 'simulink', 'slStandingRlControllerVector.m')), ...
+    string(fullfile(rootDir, 'simulink', 'slWalkingEstimatorVector.m')), ...
     string(fullfile(rootDir, 'estimation', 'walking', 'updateWalkingEstimator.m')), ...
     string(fullfile(rootDir, 'estimation', 'walking', 'updateWalkingOdometerEKF.m')), ...
     string(fullfile(rootDir, 'estimation', 'walking', 'updateContactProbability.m')), ...
@@ -39,53 +42,34 @@ for k = 1:numel(files)
 end
 
 modelPath = fullfile(rootDir, 'simulink', [modelName '.slx']);
-truthSinks = 0;
 if ~isfile(modelPath)
     violations(end+1) = "missing harness model " + string(modelPath);
 else
-    loadedHere = false;
     if ~bdIsLoaded(modelName)
         load_system(modelPath);
-        loadedHere = true;
     end
-    plantBlock = [modelName '/3d multibody plant'];
-    pc = get_param(plantBlock, 'PortConnectivity');
-    if numel(pc) < 2
+    pc = get_param([modelName '/3d multibody plant'], 'PortConnectivity');
+    if numel(pc) < 3
         violations(end+1) = "harness plant model reference ports are incomplete";
     else
-        truthPort = pc(2);
-        dests = truthPort.DstBlock;
-        % The truth vector may feed the sensor-model input mux of the
-        % measurement conversion chain (the conversion synthesizes the
-        % realistic sensor vector from truth — it IS the sensor model), but
-        % never the estimator or controller blocks.
-        sensorModelBlocks = "measurement source mux";
-        for k = 1:numel(dests)
-            if dests(k) < 0
-                continue;
-            end
-            blockType = get_param(dests(k), 'BlockType');
-            blockName = string(get_param(dests(k), 'Name'));
-            if strcmp(blockType, 'Outport')
-                truthSinks = truthSinks + 1;
-            elseif any(blockName == sensorModelBlocks)
-                % verify the mux fanout reaches only the measurement conversion
-                muxPc = get_param(dests(k), 'PortConnectivity');
-                muxDst = muxPc(end).DstBlock;
-                for j = 1:numel(muxDst)
-                    if muxDst(j) < 0
-                        continue;
-                    end
-                    dstName = string(get_param(muxDst(j), 'Name'));
-                    if ~contains(dstName, 'measurement conversion')
-                        violations(end+1) = "sensor-model mux drives non-conversion block " + dstName; %#ok<AGROW>
-                    end
-                end
-            else
-                violations(end+1) = "plant truth z drives non-logging block " + blockName; %#ok<AGROW>
+        % PortConnectivity lists input ports first. The plant has one input
+        % and two outputs, so index 2 is sens and index 3 is truth z.
+        muxName = "measurement source mux";
+        sensNames = destinationNames(pc(2));
+        for name = setdiff(sensNames, [muxName, "sens"])
+            violations(end+1) = "raw sens drives " + name; %#ok<AGROW>
+        end
+        if any(sensNames == muxName)
+            muxPc = get_param([modelName '/' char(muxName)], 'PortConnectivity');
+            for name = setdiff(destinationNames(muxPc(end)), "multibody measurement conversion")
+                violations(end+1) = "sensor-model mux drives " + name; %#ok<AGROW>
             end
         end
-        if truthSinks == 0
+        zNames = destinationNames(pc(3));
+        for name = setdiff(zNames, "z")
+            violations(end+1) = "plant truth z drives " + name; %#ok<AGROW>
+        end
+        if ~any(zNames == "z")
             violations(end+1) = "plant truth z is not logged; evaluation boundary broken";
         end
     end
@@ -101,6 +85,16 @@ else
     fprintf('RL signal separation audit: FAIL (%d violations)\n', numel(violations));
     for k = 1:numel(violations)
         fprintf('  %s\n', violations(k));
+    end
+end
+end
+
+function names = destinationNames(port)
+%DESTINATIONNAMES Row vector of the block names driven by an output port.
+names = strings(1, 0);
+for k = 1:numel(port.DstBlock)
+    if port.DstBlock(k) > 0
+        names(end+1) = string(get_param(port.DstBlock(k), 'Name')); %#ok<AGROW>
     end
 end
 end

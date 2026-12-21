@@ -91,7 +91,7 @@ Bézier 曲線によるスイング軌道生成。 Apex 高さ・終点精度・
 
 PyTorch MLP 重みを JSON にエクスポートし MATLAB で直接推論する。推論一致は数値精度レベル（誤差 < 1e-6）。観測は推定器出力のみで構成し、信号分離を遵守する。安全層で関節リミット・レート制限・姿勢監視・ESTOP を実施する。
 
-立位ポリシーの Simscape MIL 閉ループハーネス（`tachikoma_rl_closed_loop.slx`）は、3D マルチボディプラント・計測変換（センサモデル）・歩行推定器（2 kHz）・RL 立位コントローラ（50 Hz）をユニット遅延介在で結合した構成。5 s 立位シミュレーションで転倒なし・ESTOP なしを確認し、同一シードでビット一致の再現性を持つ。Isaac Lab との応答差は `output/validation/stage2_simtosim_comparison.md` に記録し、位置・関節は許容内・姿勢 yaw はわずかに許容超過（計測ノイズ起因の推定姿勢振れが主因候補）で、次期学習へのフィードバックを記録済み。
+立位ポリシーの Simscape MIL 閉ループハーネス（`tachikoma_rl_closed_loop.slx`）は、3D マルチボディプラント・計測変換（センサモデル）・歩行推定器（2 kHz）・RL 立位コントローラ（ポリシー 50 Hz・PD トルク 200 Hz）をユニット遅延介在で結合した構成。5 s 立位シミュレーションで転倒なし・ESTOP なしを確認し、同一シードでビット一致の再現性を持つ。Isaac Lab との応答差は `output/validation/stage2_simtosim_comparison.md` に記録し、位置・関節は許容内・姿勢 yaw はわずかに許容超過（シード 1 で RMS 2.28°・許容 2.0°）である。シード 1〜4 の yaw RMS は 2.00〜2.28° に揃い、計測ノイズの実現値によらない系統差である。ポリシーの観測に yaw は含まれないため、方位は接触とアクチュエータの応答で決まる。次期学習へのフィードバックを記録済み。
 
 詳細は [tachikoma-rl-observation-action-interface.md](tachikoma-rl-observation-action-interface.md) を参照。
 
@@ -133,14 +133,15 @@ matlab_ws/
     slPackStandingRlController.m / slUnpackStandingRlController.m / slStandingRlControllerVector.m
   evaluation/walking/       # ベンチ・証跡エクスポート
     simulateWalkingEstimatorBench.m / simulateWalkingContactBench.m
+    simulateWalkingSwingBench.m / walkingBenchIk.m
     exportStage2WalkingEvidence.m
     generateWalkingPlanArtifacts.m
   evaluation/
     audit_rl_signal_separation.m  # RL ハーネスの信号分離監査
   tests/
     walkingPlannerTest.m          # 14 tests
-    walkingForceControllerTest.m  # 10 tests
+    walkingForceControllerTest.m  # 13 tests
     walkingEstimatorTest.m        # 8 tests
-    walkingRlInterfaceTest.m      # 12 tests
-    walkingRlClosedLoopTest.m     # 3 tests(閉ループ回帰)
+    walkingRlInterfaceTest.m      # 14 tests
+    walkingRlClosedLoopTest.m     # 4 tests(閉ループ回帰)
 ```

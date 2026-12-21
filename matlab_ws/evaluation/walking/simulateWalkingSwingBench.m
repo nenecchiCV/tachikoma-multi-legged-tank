@@ -72,7 +72,7 @@ for k = 1:steps
                 state.measuredContact(1) = true;
             end
         case 'lateContact'
-            % Contact appears only after the probe descended 15 mm below the
+            % Contact appears only after the probe descended 12 mm below the
             % planned surface.
             if progress >= 1.0 && ctrl.probeDepth(1) >= 0.012
                 state.measuredContact(1) = true;

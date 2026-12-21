@@ -11,7 +11,7 @@ arguments
     isaacTracePath (1, :) char
     simscapeTrace
     outputDir (1, :) char = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), ...
-        '..', 'output', 'validation')
+        'output', 'validation')
     options.duration (1, 1) double = inf
     options.writeEvidence (1, 1) logical = true
     options.tag (1, :) char = 'stage2_simtosim'
@@ -73,7 +73,6 @@ if ~options.writeEvidence
 end
 
 % --- evidence files ------------------------------------------------------------
-evidenceMeta = struct('seed', NaN);
 reportPath = fullfile(outputDir, [options.tag '_comparison.json']);
 fid = fopen(reportPath, 'w');
 assert(fid > 0, 'cannot open report path');
@@ -153,9 +152,9 @@ plot(tIsa, rad2deg(rms(jointDiff, 2)), 'LineWidth', 1.2);
 title('joint RMS difference'); ylabel('deg'); xlabel('time s'); grid on;
 nexttile; hold on;
 eulerDiff = interp1(simT, sim.bodyEuler, tIsa, 'linear', 'extrap') - isaac.bodyEuler;
-plot(tIsa, rad2deg(eulerDiff(:, 1:2)), 'LineWidth', 1.2);
+plot(tIsa, rad2deg(eulerDiff), 'LineWidth', 1.2);
 title('attitude difference'); ylabel('deg'); xlabel('time s'); grid on;
-legend('roll','pitch', 'Location', 'best');
+legend('roll','pitch','yaw', 'Location', 'best');
 pngPath = fullfile(outputDir, [options.tag '_comparison.png']);
 exportgraphics(fig, pngPath, 'Resolution', 150);
 close(fig);
@@ -173,7 +172,13 @@ else
         lines(end+1) = sprintf("位置応答差(RMS 最大 %.3f m)が許容を超える。接触パラメータ差と初期平衡の差が主因候補であり、次期学習では高さ方向の初期状態ばらつきを広げる。", max(report.position.rmsError));
     end
     if ~report.pass.attitude
-        lines(end+1) = sprintf("姿勢応答差(RMS 最大 %.2f deg)が許容を超える。IMU ノイズ・バイアスのランダム化を次期学習へ追加する候補。", max(report.attitude.rmsErrorDeg));
+        tol = report.tolerances.attitudeToleranceRmsDeg;
+        if any(report.attitude.rmsErrorDeg(1:2) >= tol)
+            lines(end+1) = sprintf("roll/pitch 応答差(RMS 最大 %.2f deg)が許容を超える。IMU ノイズ・バイアスのランダム化を次期学習へ追加する候補。", max(report.attitude.rmsErrorDeg(1:2)));
+        end
+        if report.attitude.rmsErrorDeg(3) >= tol
+            lines(end+1) = sprintf("yaw 応答差(RMS %.2f deg)が許容を超える。ポリシーの観測に yaw は含まれず、方位は制御対象外のまま接触とアクチュエータの応答で決まる。次期学習では方位(または方位偏差)の観測と報酬の追加、および両シミュレータの摩擦係数・アクチュエータ更新周期の整合を候補とする。", report.attitude.rmsErrorDeg(3));
+        end
     end
     if ~report.pass.joint
         lines(end+1) = sprintf("関節応答差(平均 RMS %.2f deg)が許容を超える。アクチュエータ摩擦スケールと遅延のランダム化を強化する候補。", report.joint.meanRmsDeg);

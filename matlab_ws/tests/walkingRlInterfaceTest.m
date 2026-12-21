@@ -210,6 +210,45 @@ verifyEqual(testCase, safe, rawCmd, 'AbsTol', 1e-12, 'nominal command unchanged'
 verifyEqual(testCase, flags.jointClampCount, 0, 'no clamping at nominal');
 end
 
+function testControllerRefreshesTorqueAtPhysicsRate(testCase)
+% Isaac evaluates the actuator PD every 5 ms physics step while the policy
+% target is held for 20 ms.
+[ctrl, estOut, meas] = standingControllerFixture();
+dt = 0.0005;
+torqueLog = zeros(16, 80);
+policyTicks = false(1, 80);
+for k = 1:80
+    meas.jointPosition(1, 1) = 1e-4 * k; % moving encoder exposes each refresh
+    [ctrl, torqueLog(:, k), info] = updateStandingRlController(ctrl, estOut, meas, dt);
+    policyTicks(k) = info.policyUpdated;
+end
+verifyEqual(testCase, find(policyTicks), [1, 41], 'policy runs every 20 ms');
+changes = find(any(diff(torqueLog, 1, 2) ~= 0, 1)) + 1;
+verifyEqual(testCase, changes, 11:10:71, 'torque refreshes every 5 ms');
+end
+
+function testControllerEstopLatches(testCase)
+% Recovering the attitude alone must not resume motion after an ESTOP.
+[ctrl, estOut, meas] = standingControllerFixture();
+estOut.euler = [deg2rad(60); 0; 0];
+[ctrl, torque] = updateStandingRlController(ctrl, estOut, meas, 0.0005);
+verifyTrue(testCase, ctrl.estopActive, 'estop declared');
+verifyEqual(testCase, torque, zeros(16, 1), 'zero effort on estop');
+estOut.euler = zeros(3, 1);
+for k = 1:100
+    [ctrl, torque, info] = updateStandingRlController(ctrl, estOut, meas, 0.0005);
+    verifyEqual(testCase, torque, zeros(16, 1), 'zero effort stays latched');
+    verifyTrue(testCase, info.estop, 'estop stays reported');
+end
+end
+
+function [ctrl, estOut, meas] = standingControllerFixture()
+ctrl = initStandingRlController();
+estOut = struct('position', [0; 0; 0.34], 'velocity', zeros(3, 1), 'euler', zeros(3, 1));
+meas = struct('imuGyro', zeros(3, 1), 'jointPosition', nominalJointPositions3D(), ...
+    'jointVelocity', zeros(4, 3), 'wheelSpeed', zeros(4, 1));
+end
+
 function testPolicyProducesReasonableOutput(testCase)
 % For a nominal standing observation, the policy output should be finite
 % and bounded (not NaN or Inf).

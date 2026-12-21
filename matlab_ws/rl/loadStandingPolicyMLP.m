@@ -12,8 +12,8 @@ arguments
 end
 
 % JSON parsing is expensive inside a 2 kHz interpreted Simulink loop, so the
-% parsed weights are cached per path. The file is small and immutable for a
-% given export, so the cache key is the path string only.
+% parsed weights are cached per path. run_tachikoma_rl_standing clears this
+% cache before each run so a re-exported policy is always picked up.
 persistent cache
 if isempty(cache)
     cache = containers.Map();

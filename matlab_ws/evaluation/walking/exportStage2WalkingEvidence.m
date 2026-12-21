@@ -171,47 +171,51 @@ fprintf(fid, '歩行構成要素の受入証跡。すべて `exportStage2Walking
 fprintf(fid, '## #49 歩行用推定器と接地判定\n\n');
 fprintf(fid, 'crawl 0.10 m/s の合成センサベンチ(ノイズ・姿勢振動あり、定常部 1-3 s)。\n\n');
 fprintf(fid, '| 指標 | 値 | 判定基準 | 結果 |\n|---|---|---|---|\n');
-fprintf(fid, '| 位置 RMS 誤差 x/y/z | %.2f / %.2f / %.2f mm | < 5 / 5 / 3 mm | 合格 |\n', ...
-    1e3 * estMetrics.posRmsX, 1e3 * estMetrics.posRmsY, 1e3 * estMetrics.posRmsZ);
-fprintf(fid, '| 速度 RMS 誤差 x/y | %.1f / %.1f mm/s | < 15 mm/s | 合格 |\n', ...
-    1e3 * estMetrics.velRmsX, 1e3 * estMetrics.velRmsY);
-fprintf(fid, '| 姿勢 RMS 誤差 roll/pitch/yaw | %.3f / %.3f / %.3f deg | < 1.0 / 0.5 / 0.5 deg | 合格 |\n', ...
-    estMetrics.rollRmsDeg, estMetrics.pitchRmsDeg, estMetrics.yawRmsDeg);
-fprintf(fid, '| 無ノイズ位置 RMS x/z | %.2f / %.2f mm | < 1 mm(構造正当性) | 合格 |\n', ...
-    1e3 * estMetrics.posRmsXNoiseFree, 1e3 * estMetrics.posRmsZNoiseFree);
-fprintf(fid, '| 着地検出遅延 平均/最大 | %.1f / %.1f ms | < 15 / 30 ms | 合格 |\n', ...
-    contactMetrics.latencyMeanMs, contactMetrics.latencyMaxMs);
-fprintf(fid, '| 着地誤検出 | %d 件 | 0 件 | 合格 |\n', contactMetrics.falsePositives);
-fprintf(fid, '| 接地判定正確度 | %.2f %% | > 90 %% | 合格 |\n\n', 100 * contactMetrics.accuracy);
+fprintf(fid, '| 位置 RMS 誤差 x/y/z | %.2f / %.2f / %.2f mm | < 5 / 5 / 3 mm | %s |\n', ...
+    1e3 * estMetrics.posRmsX, 1e3 * estMetrics.posRmsY, 1e3 * estMetrics.posRmsZ, verdictText(estMetrics.posRmsX < 0.005 && estMetrics.posRmsY < 0.005 && estMetrics.posRmsZ < 0.003));
+fprintf(fid, '| 速度 RMS 誤差 x/y | %.1f / %.1f mm/s | < 15 mm/s | %s |\n', ...
+    1e3 * estMetrics.velRmsX, 1e3 * estMetrics.velRmsY, verdictText(max(estMetrics.velRmsX, estMetrics.velRmsY) < 0.015));
+fprintf(fid, '| 姿勢 RMS 誤差 roll/pitch/yaw | %.3f / %.3f / %.3f deg | < 1.0 / 0.5 / 0.5 deg | %s |\n', ...
+    estMetrics.rollRmsDeg, estMetrics.pitchRmsDeg, estMetrics.yawRmsDeg, verdictText(estMetrics.rollRmsDeg < 1.0 && max(estMetrics.pitchRmsDeg, estMetrics.yawRmsDeg) < 0.5));
+fprintf(fid, '| 無ノイズ位置 RMS x/z | %.2f / %.2f mm | < 1 mm(構造正当性) | %s |\n', ...
+    1e3 * estMetrics.posRmsXNoiseFree, 1e3 * estMetrics.posRmsZNoiseFree, verdictText(max(estMetrics.posRmsXNoiseFree, estMetrics.posRmsZNoiseFree) < 0.001));
+fprintf(fid, '| 着地検出遅延 平均/最大 | %.1f / %.1f ms | < 15 / 30 ms | %s |\n', ...
+    contactMetrics.latencyMeanMs, contactMetrics.latencyMaxMs, verdictText(contactMetrics.latencyMeanMs < 15.0 && contactMetrics.latencyMaxMs < 30.0));
+fprintf(fid, '| 着地誤検出 | %d 件 | 0 件 | %s |\n', contactMetrics.falsePositives, verdictText(contactMetrics.falsePositives == 0));
+fprintf(fid, '| 接地判定正確度 | %.2f %% | > 90 %% | %s |\n\n', 100 * contactMetrics.accuracy, verdictText(contactMetrics.accuracy > 0.90));
 
 fprintf(fid, '## #51 立脚力配分 QP と遊脚制御\n\n');
 fprintf(fid, '重心動力学ベンチでの指定姿勢ステップ(高さ 0.34-0.36 m・roll +3 deg・pitch -2 deg)。\n\n');
 fprintf(fid, '| 指標 | 値 | 判定基準(GA1 系)| 結果 |\n|---|---|---|---|\n');
-fprintf(fid, '| 高さ定常誤差 | %.2f mm | < 10 mm | 合格 |\n', 1e3 * stanceMetrics.heightSsError);
-fprintf(fid, '| roll/pitch 定常誤差 | %.3f / %.3f deg | < 1.0 deg | 合格 |\n', ...
-    stanceMetrics.rollSsErrorDeg, stanceMetrics.pitchSsErrorDeg);
-fprintf(fid, '| 高さ整定時間 | %.3f s | < 2.0 s | 合格 |\n', stanceMetrics.heightSettlingTime);
-fprintf(fid, '| 高さオーバーシュート | %.2f mm | < 10 mm | 合格 |\n', 1e3 * stanceMetrics.heightOvershoot);
-fprintf(fid, '| 転がり方向力の最大 | %.2f N | <= 20 N(車輪保持トルク上限)| 合格 |\n', stanceMetrics.maxRollingForce);
-fprintf(fid, '| 最小法線力 | %.2f N | > 0 N(引張禁止)| 合格 |\n', stanceMetrics.minNormalForce);
-fprintf(fid, '| 最大摩擦比 | %.3f | 錐内 | 合格 |\n', stanceMetrics.maxFrictionRatio);
-fprintf(fid, '| QP 計算時間(ウォームスタート)| %.3f ms/call | < 2 ms(500 Hz)| 合格 |\n', stanceMetrics.qpTimePerCallMs);
-fprintf(fid, '| 遊脚着地誤差(指令鎖ベンチ)| %.2f mm | < 5 mm | 合格 |\n', 1e3 * swingNominal.touchdownErrorNorm);
-fprintf(fid, '| 早期接地で立脚統合 | %d | 1(統合)| 合格 |\n', swingEarly.swingEndedInStance);
-fprintf(fid, '| 遅延接地の探査下降 | %.1f mm | > 10 mm 下降後に接地 | 合格 |\n\n', 1e3 * swingLate.maxProbeDepth);
+fprintf(fid, '| 高さ定常誤差 | %.2f mm | < 10 mm | %s |\n', 1e3 * stanceMetrics.heightSsError, verdictText(stanceMetrics.heightSsError < 0.01));
+fprintf(fid, '| roll/pitch 定常誤差 | %.3f / %.3f deg | < 1.0 deg | %s |\n', ...
+    stanceMetrics.rollSsErrorDeg, stanceMetrics.pitchSsErrorDeg, verdictText(max(stanceMetrics.rollSsErrorDeg, stanceMetrics.pitchSsErrorDeg) < 1.0));
+fprintf(fid, '| 高さ整定時間 | %.3f s | < 2.0 s | %s |\n', stanceMetrics.heightSettlingTime, verdictText(stanceMetrics.heightSettlingTime < 2.0));
+fprintf(fid, '| 高さオーバーシュート | %.2f mm | < 10 mm | %s |\n', 1e3 * stanceMetrics.heightOvershoot, verdictText(stanceMetrics.heightOvershoot < 0.01));
+fprintf(fid, '| 転がり方向力の最大 | %.2f N | <= 20 N(車輪保持トルク上限)| %s |\n', stanceMetrics.maxRollingForce, verdictText(stanceMetrics.maxRollingForce <= 20.0 + 1e-6));
+fprintf(fid, '| 最小法線力 | %.2f N | > 0 N(引張禁止)| %s |\n', stanceMetrics.minNormalForce, verdictText(stanceMetrics.minNormalForce > 0.0));
+fprintf(fid, '| 最大摩擦比 | %.3f | < 0.7(摩擦錐)| %s |\n', stanceMetrics.maxFrictionRatio, verdictText(stanceMetrics.maxFrictionRatio < 0.7));
+fprintf(fid, '| QP 計算時間(ウォームスタート)| %.3f ms/call | < 2 ms(500 Hz)| %s |\n', stanceMetrics.qpTimePerCallMs, verdictText(stanceMetrics.qpTimePerCallMs < 2.0));
+fprintf(fid, '| 遊脚着地誤差(指令鎖ベンチ)| %.2f mm | < 5 mm | %s |\n', 1e3 * swingNominal.touchdownErrorNorm, verdictText(swingNominal.touchdownErrorNorm < 0.005));
+fprintf(fid, '| 早期接地で立脚統合 | %d | 1(統合)| %s |\n', swingEarly.swingEndedInStance, verdictText(swingEarly.swingEndedInStance));
+fprintf(fid, '| 遅延接地の探査下降 | %.1f mm | > 10 mm 下降後に接地 | %s |\n\n', 1e3 * swingLate.maxProbeDepth, verdictText(swingLate.maxProbeDepth > 0.010));
 fprintf(fid, '遊脚ベンチは指令鎖(足場目標-ベジエ軌道-IK-FK)の単体検証であり、関節サーボの動的追従は MIL ハーネス側の検証範囲とする。\n\n');
 
 fprintf(fid, '## #50 歩容生成・足場選択・crawl 重心軌道\n\n');
 fprintf(fid, '10 s・vx 0.08 m/s の計画リプレイ。証跡図は `stage2_walking_plan_<case>.png`。\n\n');
 fprintf(fid, '| 地形 | 最小スイング余裕 | 歩数 | 平均速度 | 判定 |\n|---|---|---|---|---|\n');
 for k = 1:size(planRows, 1)
-    verdict = '合格';
-    if planRows{k, 2} <= 0
-        verdict = '不合格';
-    end
     fprintf(fid, '| %s | %+.2f mm | %d | %.3f m/s | %s |\n', ...
-        planRows{k, 1}, 1e3 * planRows{k, 2}, planRows{k, 3}, planRows{k, 4}, verdict);
+        planRows{k, 1}, 1e3 * planRows{k, 2}, planRows{k, 3}, planRows{k, 4}, verdictText(planRows{k, 2} > 0));
 end
 fprintf(fid, '\n余裕が正であることは、遊脚中も重心投影が支持多角形内に残る準静的 crawl の成立条件である。\n');
 fclose(fid);
+end
+
+function text = verdictText(pass)
+if pass
+    text = '合格';
+else
+    text = '不合格';
+end
 end

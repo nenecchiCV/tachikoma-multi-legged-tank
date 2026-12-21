@@ -76,7 +76,11 @@ def make_cfg(initial_height: float):
     cfg.scene.robot.actuators["legs"].damping = 0.0
     cfg.scene.robot.actuators["wheels"].stiffness = 0.0
     cfg.scene.robot.actuators["wheels"].damping = 0.0
-    cfg.events.add_base_mass = None
+    # Cross-simulator checks use nominal physics: disable every startup
+    # domain-randomization event by its current name.
+    cfg.events.scale_total_mass = None
+    cfg.events.randomize_wheel_friction = None
+    cfg.events.randomize_leg_actuator_gains = None
     cfg.events.reset_base.params["pose_range"] = {"x": (0.0, 0.0), "y": (0.0, 0.0), "yaw": (0.0, 0.0)}
     cfg.events.reset_base.params["velocity_range"] = {
         "x": (0.0, 0.0),

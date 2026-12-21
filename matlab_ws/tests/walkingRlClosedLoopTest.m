@@ -34,12 +34,21 @@ classdef walkingRlClosedLoopTest < matlab.unittest.TestCase
         end
 
         function testObservationPipelineOnlyUsesEstimatorInterface(testCase)
-            % Structural guard: the harness controller wrapper must not
-            % reference plant truth signals.
-            source = fileread(fullfile(fileparts(fileparts(mfilename('fullpath'))), ...
-                'simulink', 'slStandingRlControllerVector.m'));
-            testCase.verifyFalse(contains(source, 'sensRaw'), 'no raw truth access');
-            testCase.verifyFalse(contains(source, 'truthBus'), 'no truth bus access');
+            % The audit covers the wrappers, the estimator chain, and the
+            % sens/z fanout of the harness model.
+            report = audit_rl_signal_separation();
+            testCase.verifyTrue(report.pass, strjoin(report.violations, newline));
+        end
+
+        function testAuditDetectsTruthLeak(testCase)
+            % Wiring truth z to an extra block must fail the audit.
+            modelName = 'tachikoma_rl_closed_loop';
+            load_system(modelName);
+            testCase.addTeardown(@() close_system(modelName, 0));
+            add_block('simulink/Sinks/Terminator', [modelName '/truth leak']);
+            add_line(modelName, '3d multibody plant/2', 'truth leak/1');
+            report = audit_rl_signal_separation();
+            testCase.verifyFalse(report.pass, 'a truth z leak must be detected');
         end
     end
 end

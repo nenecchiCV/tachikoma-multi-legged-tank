@@ -103,7 +103,7 @@ add_line(modelName,'RL Standing Controller/1','ctrl_out/1','autorouting','on');
 add_line(modelName,'controller output demux/4','estop/1','autorouting','on');
 ann=Simulink.Annotation(modelName,['Truth z is evaluation-only. The walking estimator and the Isaac ' ...
     'standing policy controller receive only the packed estimator-interface measurement vector. ' ...
-    'Policy inference runs at the 50 Hz training control rate; torque commands are held between updates.']);
+    'Policy inference runs at the 50 Hz training control rate; MIT torque is refreshed at 200 Hz.']);
 ann.Position=[250 20 760 65];
 save_system(modelName,modelPath);
 fprintf('RL standing closed-loop harness written: %s\n',modelPath);

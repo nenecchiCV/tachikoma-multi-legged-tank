@@ -28,6 +28,7 @@ if bdIsLoaded(modelName) && strcmp(get_param(modelName, 'Dirty'), 'on')
     close_system(modelName, 0);
 end
 if ~bdIsLoaded(modelName), load_system(modelPath); end
+clear loadStandingPolicyMLP % drop cached weights of an earlier export
 rng(seed);
 simIn = tachikomaSimulationInput(seed, tEnd, scenario, modelName);
 simOut = sim(simIn);

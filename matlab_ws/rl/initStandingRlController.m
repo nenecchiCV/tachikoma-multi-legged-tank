@@ -2,7 +2,7 @@ function ctrl = initStandingRlController(options)
 %INITSTANDINGRLCONTROLLER State of the sim-to-sim standing policy controller.
 %   The controller evaluates the exported Isaac Lab MLP policy at the 50 Hz
 %   control rate of the training environment (sim.dt 5 ms x decimation 4)
-%   and holds the resulting MIT-mode torque commands between updates. All
+%   and re-evaluates the MIT-mode torque at the 200 Hz physics rate. All
 %   observation inputs are estimator-interface signals: the walking
 %   estimator output, IMU gyro, and encoder readings. Plant truth never
 %   enters. The MIT conversion follows the actuator contract of the Isaac
@@ -11,6 +11,7 @@ function ctrl = initStandingRlController(options)
 
 arguments
     options.controlDt (1, 1) double = 0.02
+    options.torqueDt (1, 1) double = 0.005
     options.actionScale (1, 1) double = 0.15
     options.legStiffness (1, 1) double = 8.0
     options.legDamping (1, 1) double = 0.35
@@ -24,6 +25,7 @@ ctrl = struct();
 ctrl.time = 0.0;
 ctrl.nextUpdateTime = 0.0;
 ctrl.controlDt = options.controlDt;
+ctrl.torqueDt = options.torqueDt;
 ctrl.actionScale = options.actionScale;
 ctrl.legStiffness = options.legStiffness;
 ctrl.legDamping = options.legDamping;

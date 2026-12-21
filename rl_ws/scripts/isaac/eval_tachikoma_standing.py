@@ -87,7 +87,7 @@ def make_cfg():
     cfg.scene.robot.init_state.pos = (0.0, 0.0, args.initial_height)
     # The sim-to-sim gate compares nominal physics on both sides, so every
     # startup domain-randomization event is disabled for the trace.
-    cfg.events.scale_base_mass = None
+    cfg.events.scale_total_mass = None
     cfg.events.randomize_wheel_friction = None
     cfg.events.randomize_leg_actuator_gains = None
     cfg.events.reset_base.params["pose_range"] = {"x": (0.0, 0.0), "y": (0.0, 0.0), "yaw": (0.0, 0.0)}
