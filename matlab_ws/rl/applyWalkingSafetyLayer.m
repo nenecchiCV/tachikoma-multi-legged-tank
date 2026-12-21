@@ -27,15 +27,25 @@ end
 
 flags = struct();
 flags.estop = false;
+flags.zeroEffort = false;
 flags.jointClampCount = 0;
 flags.rateLimitCount = 0;
 flags.attitudeWarning = false;
 
+limits = [options.jointLimitHipRoll; options.jointLimitHipPitch; options.jointLimitKnee];
+
 % --- attitude monitoring ---------------------------------------------------
 attitudeDeg = rad2deg(max(abs(state.euler(1:2))));
 if attitudeDeg > options.estopAttitudeLimitDeg
+    % The command is a joint POSITION target, so a zero vector would drive
+    % every joint toward 0 rad (knee outside its 25-115 deg range, legs fully
+    % extended). ESTOP instead holds the measured posture, clamped into the
+    % joint limits, and raises zeroEffort so the execution layer drops the
+    % MIT-mode stiffness/feedforward (same contract as the supervisor's
+    % zeroEffort in updateFrameController4Leg).
     flags.estop = true;
-    safeCommand = zeros(12, 1);
+    flags.zeroEffort = true;
+    safeCommand = clampToJointLimits(reshape(state.jointPosition.', 12, 1), limits);
     return;
 end
 if attitudeDeg > 0.7 * options.estopAttitudeLimitDeg
@@ -43,7 +53,6 @@ if attitudeDeg > 0.7 * options.estopAttitudeLimitDeg
 end
 
 % --- joint limit clamping ---------------------------------------------------
-limits = [options.jointLimitHipRoll; options.jointLimitHipPitch; options.jointLimitKnee];
 safeCommand = rawCommand;
 for jointType = 1:3
     for leg = 1:4
@@ -61,12 +70,23 @@ for jointType = 1:3
 end
 
 % --- rate limiting ----------------------------------------------------------
+% The previous command is clamped into the joint limits first (the zero
+% default puts the knee at 0 rad, outside its range). A rate-limited step
+% from an in-limit value toward an in-limit target stays inside the limits.
+previousCommand = clampToJointLimits(options.previousCommand, limits);
 maxDelta = options.maxJointRate * options.dt;
 for idx = 1:12
-    delta = safeCommand(idx) - options.previousCommand(idx);
+    delta = safeCommand(idx) - previousCommand(idx);
     if abs(delta) > maxDelta
-        safeCommand(idx) = options.previousCommand(idx) + sign(delta) * maxDelta;
+        safeCommand(idx) = previousCommand(idx) + sign(delta) * maxDelta;
         flags.rateLimitCount = flags.rateLimitCount + 1;
     end
+end
+end
+
+function command = clampToJointLimits(command, limits)
+for jointType = 1:3
+    idx = jointType:3:12;
+    command(idx) = min(max(command(idx), limits(jointType, 1)), limits(jointType, 2));
 end
 end
