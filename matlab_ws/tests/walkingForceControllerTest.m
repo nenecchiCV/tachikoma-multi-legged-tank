@@ -109,6 +109,36 @@ classdef walkingForceControllerTest < matlab.unittest.TestCase
             testCase.verifyTrue(monotone, 'horizontal progress must be monotone');
         end
 
+        function testSwingBenchNominalTouchdown(testCase)
+            % The swing command chain must land the foot on the planned
+            % foothold within the single-bench tolerance.
+            [~, summary] = simulateWalkingSwingBench('scenario', 'nominal');
+            testCase.verifyLessThan(summary.touchdownErrorNorm, 0.005, ...
+                'nominal swing touchdown error must stay below 5 mm');
+            testCase.verifyTrue(summary.swingEndedInStance, 'swing leg must commit to stance');
+        end
+
+        function testSwingBenchEarlyContact(testCase)
+            % Early touchdown must abort the swing and join the stance set.
+            [benchLog, summary] = simulateWalkingSwingBench('scenario', 'earlyContact'); %#ok<ASGLU>
+            testCase.verifyTrue(summary.swingEndedInStance, 'early-contacted leg must end in stance');
+            idx70 = find(benchLog.swingProgress >= 0.7, 1);
+            shortlyAfter = min(idx70 + 10, size(benchLog.effectiveStance, 1));
+            testCase.verifyTrue(benchLog.effectiveStance(shortlyAfter, 1), ...
+                'the leg must be in the stance allocation within a few ticks of early contact');
+        end
+
+        function testSwingBenchLateContactProbe(testCase)
+            % Late contact must probe below the planned surface until the
+            % foot finds the ground, then commit to stance.
+            [~, summary] = simulateWalkingSwingBench('scenario', 'lateContact');
+            testCase.verifyGreaterThan(summary.maxProbeDepth, 0.010, ...
+                'the probe must descend at least 10 mm for a missing foothold');
+            testCase.verifyTrue(summary.swingEndedInStance, 'probing leg must eventually commit');
+            testCase.verifyLessThan(abs(summary.touchdownErrorXYZ(3) + summary.maxProbeDepth), 0.002, ...
+                'the foot must stop within 2 mm of the probed ground depth');
+        end
+
         function testStanceBenchHeightHold(testCase)
             [benchLog, finalState] = simulateWalkingStanceBench(duration=2.0, ...
                 poseStep=struct('height', 0.34, 'roll', 0.0, 'pitch', 0.0));
