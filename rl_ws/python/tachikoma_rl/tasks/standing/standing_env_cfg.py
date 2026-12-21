@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import math
 
+import torch
+
 import isaaclab.sim as sim_utils
 from isaaclab.envs import ManagerBasedRLEnvCfg
 from isaaclab.envs import mdp
@@ -30,6 +32,26 @@ def base_lin_vel_xy_l2(env, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot"))
     """Penalize horizontal base velocity in the body frame."""
     asset = env.scene[asset_cfg.name]
     return (asset.data.root_lin_vel_b[:, :2] ** 2).sum(dim=1)
+
+
+def scale_total_mass(env, env_ids, scale_range: tuple[float, float], asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")):
+    """Scale every link mass and inertia by one common factor per environment.
+
+    ``mdp.randomize_rigid_body_mass`` samples each body independently, so its
+    per-body range does not translate into the same total-mass range.
+    """
+    asset = env.scene[asset_cfg.name]
+    if env_ids is None:
+        env_ids = torch.arange(env.scene.num_envs, device="cpu")
+    else:
+        env_ids = env_ids.cpu()
+    scale = torch.empty(len(env_ids), 1).uniform_(*scale_range)
+    masses = asset.root_physx_view.get_masses()
+    masses[env_ids] = asset.data.default_mass[env_ids].cpu() * scale
+    asset.root_physx_view.set_masses(masses, env_ids)
+    inertias = asset.root_physx_view.get_inertias()
+    inertias[env_ids] = asset.data.default_inertia[env_ids].cpu() * scale.unsqueeze(-1)
+    asset.root_physx_view.set_inertias(inertias, env_ids)
 
 
 @configclass
@@ -118,13 +140,38 @@ class EventCfg:
         mode="reset",
         params={"position_range": (0.9, 1.1), "velocity_range": (0.0, 0.0)},
     )
-    add_base_mass = EventTerm(
-        func=mdp.randomize_rigid_body_mass,
+    # W4 sweep range: total mass +/-10 %. The base link is only 1.5 kg of
+    # 7.14 kg, so all links are scaled together.
+    scale_total_mass = EventTerm(
+        func=scale_total_mass,
+        mode="startup",
+        params={"scale_range": (0.9, 1.1)},
+    )
+    randomize_wheel_friction = EventTerm(
+        func=mdp.randomize_rigid_body_material,
         mode="startup",
         params={
-            "asset_cfg": SceneEntityCfg("robot", body_names="base_link"),
-            "mass_distribution_params": (-0.15, 0.15),
-            "operation": "add",
+            "asset_cfg": SceneEntityCfg("robot", body_names=".*_wheel"),
+            # W4 sweep range: contact friction dispersion. Ranges are centered
+            # on the nominal wheel material so the multiplied ground contact
+            # spans the MIL friction uncertainty.
+            "static_friction_range": (0.7, 1.3),
+            "dynamic_friction_range": (0.6, 1.1),
+            "restitution_range": (0.0, 0.0),
+            "num_buckets": 64,
+            "make_consistent": True,
+        },
+    )
+    randomize_leg_actuator_gains = EventTerm(
+        func=mdp.randomize_actuator_gains,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=_LEG_JOINT_NAMES),
+            # Actuator-model dispersion covering gain and delay-class
+            # uncertainty of the QDD drives.
+            "stiffness_distribution_params": (0.85, 1.15),
+            "damping_distribution_params": (0.85, 1.15),
+            "operation": "scale",
         },
     )
 

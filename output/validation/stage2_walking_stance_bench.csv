@@ -1,0 +1,12 @@
+metric,value,limit,pass
+heightSsError_m,5.33546e-09,0.01,1
+rollSsError_deg,5.81757e-14,1,1
+pitchSsError_deg,4.39648e-14,1,1
+heightOvershoot_m,2.2209e-05,0.01,1
+heightSettlingTime_s,0.058,2,1
+maxRollingForce_N,0.000909564,20,1
+minNormalForce_N,7.63456,0,1
+qpTimePerCall_ms,0.086403,2,1
+swingTouchdownError_m,0.00142193,0.005,1
+swingProbeDepth_m,0.012,0.01,1
+swingEarlyContactInStance,1,1,1

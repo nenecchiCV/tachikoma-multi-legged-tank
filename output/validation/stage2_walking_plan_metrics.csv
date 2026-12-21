@@ -1,0 +1,5 @@
+case,minSwingMargin_m,stepCount,averageForwardSpeed_mps
+flat,0.011594,40,0.0788
+heightfield,0.010195,40,0.0782
+blocks,0.005746,40,0.0821
+heightfieldBlind,0.011594,40,0.0788

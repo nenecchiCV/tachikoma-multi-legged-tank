@@ -11,6 +11,18 @@ arguments
     jsonPath (1, :) char = fullfile(fileparts(mfilename('fullpath')), 'standing_policy_mlp.json')
 end
 
+% JSON parsing is expensive inside a 2 kHz interpreted Simulink loop, so the
+% parsed weights are cached per path. run_tachikoma_rl_standing clears this
+% cache before each run so a re-exported policy is always picked up.
+persistent cache
+if isempty(cache)
+    cache = containers.Map();
+end
+if isKey(cache, jsonPath)
+    policy = cache(jsonPath);
+    return;
+end
+
 raw = jsondecode(fileread(jsonPath));
 policy = struct();
 policy.inputDim = raw.architecture.input_dim;
@@ -47,4 +59,6 @@ else
     error('loadStandingPolicyMLP:unsupportedActivation', ...
         'activation "%s" not supported', policy.activation);
 end
+
+cache(jsonPath) = policy;
 end

@@ -1,0 +1,15 @@
+metric,value,limit,pass
+posRmsX_m,0.0019275,0.005,1
+posRmsY_m,0.00170715,0.005,1
+posRmsZ_m,0.000471862,0.003,1
+velRmsX_mps,0.00606238,0.015,1
+velRmsY_mps,0.0109131,0.015,1
+rollRms_deg,0.307386,1,1
+pitchRms_deg,0.267874,0.5,1
+yawRms_deg,0.0136585,0.5,1
+posRmsX_noiseFree_m,0.000145834,0.001,1
+rollRms_noiseFree_deg,0.0299945,0.2,1
+contactLatencyMean_ms,5,15,1
+contactLatencyMax_ms,5,30,1
+contactFalsePositives,0,0,1
+contactAccuracy,0.985,0.9,1
