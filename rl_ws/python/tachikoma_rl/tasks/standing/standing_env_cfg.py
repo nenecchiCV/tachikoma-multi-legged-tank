@@ -118,13 +118,43 @@ class EventCfg:
         mode="reset",
         params={"position_range": (0.9, 1.1), "velocity_range": (0.0, 0.0)},
     )
-    add_base_mass = EventTerm(
+    scale_base_mass = EventTerm(
         func=mdp.randomize_rigid_body_mass,
         mode="startup",
         params={
             "asset_cfg": SceneEntityCfg("robot", body_names="base_link"),
-            "mass_distribution_params": (-0.15, 0.15),
-            "operation": "add",
+            # W4 sweep range: total mass +/-10 %. The base link carries the
+            # dominant mass fraction, so scaling it covers most of the total.
+            "mass_distribution_params": (0.9, 1.1),
+            "operation": "scale",
+            "recompute_inertia": True,
+        },
+    )
+    randomize_wheel_friction = EventTerm(
+        func=mdp.randomize_rigid_body_material,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", body_names=".*_wheel"),
+            # W4 sweep range: contact friction dispersion. Ranges are centered
+            # on the nominal wheel material so the multiplied ground contact
+            # spans the MIL friction uncertainty.
+            "static_friction_range": (0.7, 1.3),
+            "dynamic_friction_range": (0.6, 1.1),
+            "restitution_range": (0.0, 0.0),
+            "num_buckets": 64,
+            "make_consistent": True,
+        },
+    )
+    randomize_leg_actuator_gains = EventTerm(
+        func=mdp.randomize_actuator_gains,
+        mode="startup",
+        params={
+            "asset_cfg": SceneEntityCfg("robot", joint_names=_LEG_JOINT_NAMES),
+            # Actuator-model dispersion covering gain and delay-class
+            # uncertainty of the QDD drives.
+            "stiffness_distribution_params": (0.85, 1.15),
+            "damping_distribution_params": (0.85, 1.15),
+            "operation": "scale",
         },
     )
 

@@ -72,8 +72,22 @@ PyTorch チェックポイントから重みを JSON にエクスポートし、
 
 ## ドメインランダム化対応
 
-学習時のドメインランダム化範囲は 07 W4 の掃引範囲に揃える：
+学習時のドメインランダム化範囲は 07 W4 の掃引範囲（質量 ±10 %・摩擦・遅延・地形）に揃える：
 
-- 質量 ±10–15%（`add_base_mass` イベントで ±0.15 kg）
-- 関節初期位置 ±10%（`reset_joints_by_scale` で 0.9–1.1 倍）
+- 質量 ±10 %（`randomize_rigid_body_mass` を scale 0.9–1.1・base_link に適用。base link が質量の支配的割合を占めるため総質量の ±10 % 変動を近似する）
+- 接触摩擦（`randomize_rigid_body_material` を車輪ボディへ適用し、静摩擦 0.7–1.3・動摩擦 0.6–1.1。地面材質との乗算で MIL の摩擦不確かさを覆う）
+- アクチュエータゲイン ±15 %（`randomize_actuator_gains` で stiffness/damping を scale 0.85–1.15。QDD アクチュエータのゲイン・遅延クラス不確かさを覆う）
+- 関節初期位置 ±10 %（`reset_joints_by_scale` で 0.9–1.1 倍）
 - 観測ノイズ（`AdditiveUniformNoise` で速度 ±0.05・角速度 ±0.1・関節 ±0.005 rad）
+
+制御・計測遅延については、Simscape MIL ハーネスが推定器状態・制御器状態・トルク指令の各ユニット遅延を介した構成で応答差評価を行い、位置・関節応答が許容内に収まることを確認済みである（`output/validation/stage2_simtosim_comparison.md`）。地形ばらつきは立位スモーク課題の対象外であり、歩行課題（#48）の学習環境で高さ ±2 cm 級の地形ランダム化として扱う。
+
+## sim-to-sim 応答差の記録
+
+issue #52 のゲート証跡は `output/validation/` に記録する：
+
+- `stage2_simtosim_comparison.md` / `.json` / `.png`: 同一ポリシー・同一初期状態の 5 s 立位応答差。位置 RMS・姿勢 RMS・関節 RMS・発散時間の計測値と次段階学習へのフィードバック
+- `stage2_simtosim_isaac_trace.json`: Isaac Lab 側の正規化トレース（`rl_ws/scripts/isaac/eval_tachikoma_standing.py` で再現）
+- `stage2_simtosim_simscape_trace.json`: Simscape MIL 側の正規化トレース（`run_tachikoma_rl_standing` で再現）
+
+比較は `runSimToSimComparison` が行い、脚列は脚優先 12 次元・膝は絶対角・姿勢は roll/pitch/yaw の共通規約へ両側を変換してから RMS を計算する。

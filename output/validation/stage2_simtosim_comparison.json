@@ -1,0 +1,88 @@
+{
+  "timeDuration": 4.98,
+  "sampleCount": 250,
+  "position": {
+    "rmsError": [
+      0.0069010360178871129,
+      0.018285676166207677,
+      0.0078309261331691356
+    ],
+    "maxError": [
+      0.0099140712692227448,
+      0.022866364807408581,
+      0.015909094314249417
+    ],
+    "rmsNorm": 0.0210550149626815,
+    "maxNorm": 0.026302116705003743
+  },
+  "attitude": {
+    "rmsErrorDeg": [
+      1.6497131080181502,
+      0.75269977348079742,
+      2.2669570552113703
+    ],
+    "maxErrorDeg": [
+      2.1437039857243723,
+      1.9443076639943617,
+      3.1010719652892424
+    ]
+  },
+  "joint": {
+    "rmsErrorDeg": [
+      1.0322289808929921,
+      0.47232065285152175,
+      3.3105507447833462,
+      6.7010220200364055,
+      0.306927221450764,
+      1.6196910611428854,
+      2.9072993962486562,
+      0.95091191300302735,
+      3.6070733119397533,
+      2.3405992519170558,
+      1.2818896709387804,
+      1.4225353341587359
+    ],
+    "maxErrorDeg": [
+      1.7236653788378877,
+      1.5311603711249764,
+      4.9574850100690844,
+      10.688933082598485,
+      1.3429594069856929,
+      5.1869009549261582,
+      4.8897993622814049,
+      2.3756273469991616,
+      4.4446131802103173,
+      3.9684585762612743,
+      1.7540321511603849,
+      3.7137231149135546
+    ],
+    "meanRmsDeg": 2.1627541299469937
+  },
+  "divergenceTime": null,
+  "diverged": false,
+  "pass": {
+    "position": true,
+    "attitude": false,
+    "joint": true,
+    "overall": false
+  },
+  "tolerances": {
+    "positionToleranceRms": 0.02,
+    "attitudeToleranceRmsDeg": 2,
+    "jointToleranceRmsDeg": 3,
+    "divergenceThreshold": 0.05
+  },
+  "summaryText": "sim-to-sim response comparison (4.98 s, 250 samples):\n  position RMS: [0.0069 0.0183 0.0078] m (tol 0.020) — PASS\n  attitude RMS: [1.65 0.75 2.27] deg (tol 2.0) — FAIL\n  joint mean RMS: 2.16 deg (tol 3.0) — PASS\n  divergence: no divergence\n  overall: FAIL",
+  "isaacTracePath": "output/validation/stage2_simtosim_isaac_trace.json",
+  "meta": {
+    "task": "Tachikoma-Standing-Play-v0",
+    "controlDt": 0.02,
+    "duration": 5,
+    "seed": 42,
+    "initialHeight": 0.34,
+    "initialVelocityX": 0,
+    "policySource": "matlab_ws\\rl\\standing_policy_mlp.json",
+    "jointLayout": "leg-major logical [FL_r FL_p FL_k FR_r ...], knee absolute",
+    "positionFrame": "world, x-forward y-left z-up at identity yaw"
+  }
+}
