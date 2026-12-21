@@ -96,19 +96,50 @@ verifyFalse(testCase, flags.estop, 'no estop for joint clamp');
 end
 
 function testSafetyLayerEstop(testCase)
-% Extreme attitude must trigger ESTOP and zero all commands.
-state = struct('euler', [deg2rad(55); 0; 0], 'jointPosition', zeros(4, 3));
+% Extreme attitude must trigger ESTOP: hold the measured posture (never a
+% zero position target, which would drive the knees out of range) and
+% request zero effort from the execution layer.
+jointPos = repmat([0.05, deg2rad(15), deg2rad(55)], 4, 1);
+jointPos(2, 3) = deg2rad(10); % measured knee below its 25 deg limit
+state = struct('euler', [deg2rad(55); 0; 0], 'jointPosition', jointPos);
 rawCmd = ones(12, 1) * 0.1;
 [safe, flags] = applyWalkingSafetyLayer(rawCmd, state);
 verifyTrue(testCase, flags.estop, 'estop triggered');
-verifyEqual(testCase, safe, zeros(12, 1), 'commands zeroed on estop');
+verifyTrue(testCase, flags.zeroEffort, 'zero effort requested on estop');
+expected = reshape(jointPos.', 12, 1);
+expected(6) = deg2rad(25);
+verifyEqual(testCase, safe, expected, 'AbsTol', 1e-12, ...
+    'estop holds the measured posture clamped into joint limits');
+kneeIdx = 3:3:12;
+verifyGreaterThanOrEqual(testCase, safe(kneeIdx), deg2rad(25) - 1e-12, ...
+    'no knee target below its joint limit on estop');
+end
+
+function testSafetyLayerNominalHasNoZeroEffort(testCase)
+state = struct('euler', [0; 0; 0], 'jointPosition', zeros(4, 3));
+[~, flags] = applyWalkingSafetyLayer(zeros(12, 1), state);
+verifyFalse(testCase, flags.estop, 'no estop at level attitude');
+verifyFalse(testCase, flags.zeroEffort, 'effort kept at level attitude');
+end
+
+function testSafetyLayerRateLimitStaysInsideJointLimits(testCase)
+% A rate-limited step from a previous command outside the limits (the zero
+% default puts the knee at 0 rad) must still end inside the joint limits.
+state = struct('euler', [0; 0; 0], 'jointPosition', zeros(4, 3));
+rawCmd = repmat([0.0; deg2rad(15); deg2rad(55)], 4, 1);
+[safe, ~] = applyWalkingSafetyLayer(rawCmd, state, ...
+    'previousCommand', zeros(12, 1));
+kneeIdx = 3:3:12;
+verifyGreaterThanOrEqual(testCase, safe(kneeIdx), deg2rad(25) - 1e-12, ...
+    'knee targets clamped into joint limits after rate limiting');
 end
 
 function testSafetyLayerRateLimit(testCase)
 % Commands changing faster than the rate limit must be limited.
 state = struct('euler', [0; 0; 0], 'jointPosition', zeros(4, 3));
-rawCmd = ones(12, 1) * 0.5;
-prevCmd = zeros(12, 1);
+% Previous command inside the joint limits (knee 30 deg), step of +0.5 rad.
+prevCmd = repmat([0.0; 0.0; deg2rad(30)], 4, 1);
+rawCmd = prevCmd + 0.5;
 [safe, flags] = applyWalkingSafetyLayer(rawCmd, state, ...
     'maxJointRate', 10.0, 'dt', 0.02, 'previousCommand', prevCmd);
 maxExpected = 10.0 * 0.02;
