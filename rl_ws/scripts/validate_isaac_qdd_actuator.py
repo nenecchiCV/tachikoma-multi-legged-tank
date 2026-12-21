@@ -136,7 +136,7 @@ def run_case(
         "effort_limit": 22.0,
         "velocity_limit": 34.0,
         "dt": dt,
-        "control_dt": dt,
+        "update_dt": dt,
         "torque_quantum": None,
         "position_quantum": None,
         "velocity_quantum": None,
@@ -228,6 +228,52 @@ def run_case(
     }
 
 
+def run_microstep_case(inputs: dict[str, np.ndarray]) -> dict[str, float | int | str]:
+    """Check one default-config compute() call against 0.5 ms scalar updates.
+
+    The MATLAB reference cases use one microstep per call, so they cannot see
+    a wrong call interval. This case uses the shipped default update_dt.
+    """
+    physics_dt = 0.005
+    cfg = TachikomaLegQddActuatorCfg(
+        joint_names_expr=[".*"], stiffness=8.0, damping=0.35, effort_limit=22.0, velocity_limit=34.0
+    )
+    actuator = cfg.class_type(
+        cfg, joint_names=list(JOINT_NAMES), joint_ids=torch.arange(12), num_envs=1, device="cpu",
+        effort_limit=22.0, velocity_limit=34.0,
+    )
+    reference = QddActuatorModel("GIM8108-8", 12, cfg.dt)
+    max_error = 0.0
+    steps = len(inputs["time"])
+    for step in range(steps):
+        logical_q, logical_qd = inputs["logical_pos"][step], inputs["logical_vel"][step]
+        command = (
+            8.0 * (inputs["desired_pos"][step] - logical_q)
+            + 0.35 * (inputs["desired_vel"][step] - logical_qd)
+            + inputs["feedforward"][step]
+        )
+        for _ in range(round(physics_dt / cfg.dt)):
+            expected, _ = reference.step(command, logical_qd)
+        physical_q, physical_qd = physical_from_logical(logical_q, logical_qd)
+
+        def row(value: np.ndarray) -> torch.Tensor:
+            return torch.tensor(value, dtype=torch.float32).reshape(1, 12)
+
+        actuator.compute(
+            ArticulationActions(
+                joint_positions=row(inputs["desired_pos"][step]),
+                joint_velocities=row(inputs["desired_vel"][step]),
+                joint_efforts=row(inputs["feedforward"][step]),
+                joint_indices=torch.arange(12),
+            ),
+            row(physical_q),
+            row(physical_qd),
+        )
+        actual = actuator.logical_applied_effort.detach().cpu().numpy().reshape(-1)
+        max_error = max(max_error, float(np.max(np.abs(actual - expected))))
+    return {"name": "physics_step_microsteps", "steps": steps, "max_logical_error_nm": max_error}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tolerance", type=float, default=3.0e-5)
@@ -267,6 +313,10 @@ def main() -> int:
             and case["max_python_matlab_reference_error_nm"] <= args.tolerance
         )
         passed = passed and case["passed"]
+    microstep_case = run_microstep_case(inputs)
+    microstep_case["passed"] = microstep_case["max_logical_error_nm"] <= args.tolerance
+    passed = passed and microstep_case["passed"]
+    cases.append(microstep_case)
     report = {
         "tolerance_nm": args.tolerance,
         "cases": cases,

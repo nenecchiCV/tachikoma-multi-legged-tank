@@ -33,6 +33,12 @@
       "max_matlab_logical_error_nm": 5.542871486796663e-07,
       "max_python_matlab_reference_error_nm": 5.717648576819556e-15,
       "passed": true
+    },
+    {
+      "name": "physics_step_microsteps",
+      "steps": 64,
+      "max_logical_error_nm": 6.06578111100875e-07,
+      "passed": true
     }
   ],
   "passed": true

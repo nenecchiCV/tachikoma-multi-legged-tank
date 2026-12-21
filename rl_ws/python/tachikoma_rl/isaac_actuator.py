@@ -61,13 +61,14 @@ class _QddTorchCore:
             torque_command = self._command_history[cfg.delay_steps]
         torque_limit = _torch_envelope(speed, self._qdd_params.id)
         limited = torch.clamp(torque_command, min=-torque_limit, max=torque_limit)
-        # Isaac Lab evaluates explicit actuators once per control step. Advance the
-        # same fixed-step first-order recurrence over the actuator microsteps inside
-        # that control step. For the default 20 ms control period and 0.5 ms
-        # actuator step this exactly represents 40 scalar Euler updates.
-        microsteps = cfg.control_dt / cfg.dt
+        # Isaac Lab calls explicit actuators on every physics step (decimation
+        # times per control step). Advance the same fixed-step first-order
+        # recurrence over the actuator microsteps inside that physics step. For
+        # the 5 ms physics step and 0.5 ms actuator step this exactly represents
+        # 10 scalar Euler updates.
+        microsteps = cfg.update_dt / cfg.dt
         if microsteps <= 0.0:
-            raise ValueError("control_dt and dt must be positive")
+            raise ValueError("update_dt and dt must be positive")
         alpha = cfg.dt / (self._qdd_params.response_time + cfg.dt)
         self._tau_state = limited + (self._tau_state - limited) * (1.0 - alpha) ** microsteps
         loss = self._friction_scale * (
@@ -187,7 +188,8 @@ class TachikomaLegQddActuatorCfg(ActuatorBaseCfg):
     class_type: type = TachikomaLegQddActuator
     variant: str = "GIM8108-8"
     dt: float = 0.0005
-    control_dt: float = 0.02
+    # Interval between compute() calls: the physics step, not the control step.
+    update_dt: float = 0.005
     torque_quantum: float | None = None
     position_quantum: float | None = None
     velocity_quantum: float | None = None
@@ -202,7 +204,8 @@ class TachikomaWheelQddActuatorCfg(ActuatorBaseCfg):
     class_type: type = TachikomaWheelQddActuator
     variant: str = "RepeatMax24-27Hub"
     dt: float = 0.0005
-    control_dt: float = 0.02
+    # Interval between compute() calls: the physics step, not the control step.
+    update_dt: float = 0.005
     torque_quantum: float | None = None
     position_quantum: float | None = None
     velocity_quantum: float | None = None
