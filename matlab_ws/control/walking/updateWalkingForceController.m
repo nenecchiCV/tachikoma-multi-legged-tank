@@ -84,7 +84,35 @@ if isfield(plan, 'pitchReference')
     pitchRef = plan.pitchReference;
 end
 attitudeError = [rollRef - euler(1); pitchRef - euler(2); wrapToPiLocal(plan.yaw - euler(3))];
-momentYaw = ctrl.attitudeKp .* attitudeError - ctrl.attitudeKd .* (rotYaw.' * state.bodyRate(:));
+% Roll/pitch integral action (issue #53 integration): the MIL plant carries
+% actuator friction and small mass-distribution mismatches that pure
+% proportional feedback cannot erase, leaving steady-state attitude offsets
+% the GA1 gate does not tolerate. The integral is clamped so its moment
+% contribution stays within attitudeKiMomentLimit; yaw gets no integral
+% because the heading is free to drift in walking.
+if ~isfield(ctrl, 'attitudeIntError')
+    ctrl.attitudeIntError = zeros(3, 1);
+end
+ki = 0.0;
+if isfield(ctrl, 'attitudeKi')
+    ki = ctrl.attitudeKi;
+end
+if ki > 0.0
+    ctrl.attitudeIntError = ctrl.attitudeIntError + [attitudeError(1); attitudeError(2); 0.0] * dt;
+    intLimit = ctrl.attitudeKiMomentLimit / ki;
+    ctrl.attitudeIntError = min(max(ctrl.attitudeIntError, -intLimit), intLimit);
+else
+    ctrl.attitudeIntError = zeros(3, 1);
+end
+% Euler pitch is positive nose-up, but the wrench moment components follow
+% the right-hand rule about the y-left axis, where positive My rotates the
+% nose DOWN. The pitch channel of the proportional/integral feedback must
+% therefore be negated; the rate damping already enters through the body
+% rate component with the correct sign (issue #53 integration fix — the
+% uninverted loop was a positive feedback that slowly tipped the robot).
+stiffnessMoment = ctrl.attitudeKp .* attitudeError + ki .* ctrl.attitudeIntError;
+stiffnessMoment(2) = -stiffnessMoment(2);
+momentYaw = stiffnessMoment - ctrl.attitudeKd .* (rotYaw.' * state.bodyRate(:));
 desiredWrench = [forceYaw; momentYaw];
 
 % --- stance force allocation ----------------------------------------------

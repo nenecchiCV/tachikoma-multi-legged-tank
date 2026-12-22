@@ -60,15 +60,21 @@ end
 % --- stability target -----------------------------------------------------
 % The active constraint is the support triangle of the three legs that
 % exclude the swinging leg; in all-stance it is the triangle of the leg that
-% swings next, so the body pre-shifts before liftoff (A1-5).
+% swings next, so the body pre-shifts before liftoff (A1-5). While the
+% schedule is parked (not walking) no swing is imminent, so the target uses
+% the full four-leg support polygon instead: the body then settles at the
+% maximum-margin centered stance instead of being dragged toward a
+% pre-shift triangle that never becomes active (issue #53 integration).
 swinging = find(planner.swingActive, 1);
 timeToSwing = schedOut.timeToSwingStart;
 timeToSwing(planner.swingActive) = Inf;
 [~, orderByStart] = sort(timeToSwing);
 if ~isempty(swinging)
     exclusionLeg = swinging;
-else
+elseif walking
     exclusionLeg = orderByStart(1);
+else
+    exclusionLeg = 0;
 end
 % The body must satisfy the active constraint triangle AND pre-position for
 % the next one can optionally be tightened into a shrunk intersection so the
@@ -81,7 +87,9 @@ if nextExclusion == exclusionLeg && numel(orderByStart) > 1
 end
 planner.activeConstraintLeg = exclusionLeg;
 stanceMask = true(4, 1);
-stanceMask(exclusionLeg) = false;
+if exclusionLeg > 0
+    stanceMask(exclusionLeg) = false;
+end
 supportXY = planner.contactsWorld(stanceMask, 1:2);
 polygonList = {supportXY};
 if planner.useIntersectionTargeting && nextExclusion ~= exclusionLeg
@@ -95,8 +103,10 @@ end
 % zero, so the body sways only as much as static stability strictly requires.
 if ~isempty(swinging)
     timeAhead = schedOut.timeToSwingEnd(exclusionLeg);
-else
+elseif exclusionLeg > 0
     timeAhead = schedOut.timeToSwingStart(exclusionLeg);
+else
+    timeAhead = 0.0;
 end
 anticipated = planner.bodyRefXY + bodyVelWorld * max(timeAhead, 0.0);
 [targetRow, ~] = constrainIntoSupportIntersection(anticipated.', polygonList, planner.stabilityMargin);

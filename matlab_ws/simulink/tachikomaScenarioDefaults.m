@@ -35,6 +35,11 @@ values.tachikomaWheelActuatorVariant = 4.0;
 values.tachikomaBodyDisturbanceParams = zeros(12, 1);
 values.tachikomaScenarioMeasurementVector = zeros(8, 1);
 values.tachikomaScenarioControllerVector = zeros(117, 1);
+if exist('tachikomaWalkingScenarioVector', 'file') == 2
+    values.tachikomaWalkingScenarioVec = tachikomaWalkingScenarioVector(struct());
+else
+    values.tachikomaWalkingScenarioVec = zeros(48, 1);
+end
 
 names = fieldnames(values);
 for k = 1:numel(names)
