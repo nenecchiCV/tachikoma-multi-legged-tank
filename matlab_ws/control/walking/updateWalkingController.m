@@ -69,6 +69,7 @@ if mod(ctrl.tick - 1, ctrl.plannerDecimation) == 0
         input.walking = false;
     end
     input.terrainFeatures = [];
+    input.measuredXY = est.position(1:2);
     [ctrl.planner, planOut] = updateWalkingPlanner(ctrl.planner, input, plannerDt);
     ctrl.swingStartEvents = planOut.events.swingStart;
     ctrl.swingEndEvents = planOut.events.swingEnd;

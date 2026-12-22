@@ -99,4 +99,9 @@ result.ctrlLog = log;
 
 % torque feedback section of the controller output (230:245)
 result.ctrlTorque = reshape(ctrlD(:, 233:248).', 4, 4, []);
+
+% planned contact positions ride inside the packed feedback state (38:49 of
+% the ctrl vector layout) — exposed for support-margin evaluation.
+result.ctrlContactsWorld = reshape(ctrlD(:, 38:49).', 4, 3, []);
+result.ctrlMarchXY = ctrlD(:, 79:80).';
 end

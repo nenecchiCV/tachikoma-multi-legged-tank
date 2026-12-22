@@ -43,7 +43,9 @@ v(38:49) = reshape(ctrl.planner.contactsWorld, [], 1);
 v(50:61) = reshape(ctrl.planner.footholdTargets, [], 1);
 v(62:65) = double(ctrl.planner.swingActive);
 v(66:77) = reshape(ctrl.planner.swingLiftoff, [], 1);
-v(78:81) = ctrl.planner.swingTargetIndex;
+% swingTargetIndex is a legacy unused planner field; its slots carry the
+% monotonic march reference (79:80) instead. v(78) and v(81) are reserved.
+v(79:80) = ctrl.planner.marchXY;
 
 % body reference (82-91)
 v(82:83) = ctrl.planner.bodyRefXY;
