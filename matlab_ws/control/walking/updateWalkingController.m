@@ -28,7 +28,17 @@ t = ctrl.time;
 
 % --- supervisory command profile ----------------------------------------------
 profile = tachikomaWalkingCommandProfile(t, vec);
-ctrl.poseReference = profile.poseCommand(:);
+% Reference shaping (issue #53): the outer loop commands pose steps, but the
+% inner force layer tracks a first-order-shaped reference. Step inputs reach
+% the plant as physically consistent finite-rate motions — instantaneous
+% attitude steps are not trackable by a quasi-statically supported body, and
+% the unshaped step excites the internal-force circulation of the locked-wheel
+% stance. The shaping time constant is small against the 2 s GA1 settling
+% allowance, so the shaped reference still measures as a step response.
+poseTarget = profile.poseCommand(:);
+shapeTau = 0.35;
+shapeAlpha = min(dt / shapeTau, 1.0);
+ctrl.poseReference = ctrl.poseReference + shapeAlpha * (poseTarget - ctrl.poseReference);
 ctrl.walkingActiveCache = profile.walkingActive;
 
 % --- wheel odometry (encoder integration for the position lock) -----------------
@@ -97,6 +107,16 @@ if mod(ctrl.tick - 1, ctrl.forceDecimation) == 0
     plan.rollReference = ctrl.poseReference(1);
     plan.pitchReference = ctrl.poseReference(2);
     plan.bodyRefZ = ctrl.poseReference(3);
+    % Pitch-shift coupling (issue #53 GA1 feasibility): holding a deep pitch
+    % with the feet fixed is statically infeasible unless the body translates
+    % — pitching nose-down must shift the hip forward over the compressed
+    % front leg or the hip-pitch joint hits its +45 deg limit (FR-02 section 5
+    % joint limits). The horizontal position reference therefore moves with
+    % the pitch reference as a feedforward accommodation; feedback position
+    % control still holds against drift.
+    if ctrl.pitchShiftCoupling ~= 0.0
+        plan.bodyRefXY(1) = plan.bodyRefXY(1) - ctrl.pitchShiftCoupling * sin(ctrl.poseReference(2));
+    end
 
     [ctrl.forceCtrl, mitCmd, info] = updateWalkingForceController(ctrl.forceCtrl, state, plan, forceDt);
     ctrl.mitHeld.qDes = mitCmd.qDes;

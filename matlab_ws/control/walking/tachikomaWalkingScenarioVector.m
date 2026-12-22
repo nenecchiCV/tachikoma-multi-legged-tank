@@ -72,9 +72,9 @@ vec(42) = scenarioValue(scenario, 'attitudeKiScale', 1.0);
 vec(43) = scenarioValue(scenario, 'wheelLockIntegralLimit', 0.12);
 vec(44) = scenarioValue(scenario, 'nominalNormalForceScale', 1.0);
 vec(45) = scenarioValue(scenario, 'yawKpScale', 1.0);
-vec(46) = scenarioValue(scenario, 'swingExtensionReserve', 0.0);
+vec(46) = scenarioValue(scenario, 'pitchShiftCoupling', 0.0);
 vec(47) = scenarioValue(scenario, 'contactFusionLoadWeightScale', 1.0);
-vec(48) = scenarioValue(scenario, 'reserved', 0.0);
+vec(48) = scenarioValue(scenario, 'horizontalPositionKpScale', 1.0);
 end
 
 function value = scenarioValue(scenario, name, defaultValue)

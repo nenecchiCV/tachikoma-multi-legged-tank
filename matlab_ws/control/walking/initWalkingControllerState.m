@@ -67,7 +67,11 @@ ctrl.planner = initWalkingPlanner(plannerPairs{:});
 % --- force controller ----------------------------------------------------------
 base = initWalkingForceController('skeleton', skeleton);
 ctrlPairs = {};
-ctrlPairs = appendScaled(ctrlPairs, 'positionKp', base.positionKp, vec(19));
+posKp = base.positionKp * vec(19);
+posKp(1:2) = posKp(1:2) * vec(48);
+if vec(19) ~= 1.0 || vec(48) ~= 1.0
+    ctrlPairs = [ctrlPairs, {'positionKp', posKp}];
+end
 ctrlPairs = appendScaled(ctrlPairs, 'positionKd', base.positionKd, vec(20));
 ctrlPairs = appendScaled(ctrlPairs, 'attitudeKp', base.attitudeKp, vec(21));
 ctrlPairs = appendScaled(ctrlPairs, 'attitudeKd', base.attitudeKd, vec(22));
@@ -128,6 +132,7 @@ ctrl.modeRequestCache = 1.0;
 ctrl.walkingActiveCache = false;
 ctrl.forcesYawCache = zeros(4, 3);
 ctrl.useMeasuredContacts = vec(29) > 0.5;
+ctrl.pitchShiftCoupling = vec(46);
 ctrl.estopAttitudeLimit = deg2rad(vec(32));
 ctrl.commandRampTime = vec(33);
 ctrl.scenarioVector = vec;
