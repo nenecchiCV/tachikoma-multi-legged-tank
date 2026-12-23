@@ -36,14 +36,21 @@ effectiveStance = ~swingActive;
 earlyEvents = zeros(0, 2);
 lateEvents = zeros(0, 2);
 for leg = 1:4
-    if swingActive(leg) && measuredContact(leg) && plan.swingProgress(leg) < 0.95
+    % Early contact only counts once the liftoff phase has passed: at swing
+    % start the foot is still on the ground by definition, and treating that
+    % initial contact as an early touchdown aborts every swing before the
+    % foot ever lifts — the leg drags in place and the step never happens
+    % (issue #53 integration fix). Contact during the first liftoff fraction
+    % of the trajectory is the normal liftoff transient, not a landing.
+    liftoffFraction = 0.3;
+    if swingActive(leg) && measuredContact(leg) && plan.swingProgress(leg) >= liftoffFraction && plan.swingProgress(leg) < 0.95
         % Early contact: the foot landed ahead of schedule, so the leg joins
         % the stance allocation this very tick and the swing is aborted.
         effectiveStance(leg) = true;
         ctrl.swingContactLatch(leg) = true;
         ctrl.probeDepth(leg) = 0.0;
         earlyEvents(end+1, :) = [plan.time, leg]; %#ok<AGROW>
-    elseif swingActive(leg) && measuredContact(leg)
+    elseif swingActive(leg) && measuredContact(leg) && plan.swingProgress(leg) >= liftoffFraction
         effectiveStance(leg) = true;
         ctrl.swingContactLatch(leg) = true;
         ctrl.probeDepth(leg) = 0.0;
