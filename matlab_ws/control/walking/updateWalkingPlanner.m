@@ -22,7 +22,41 @@ if isfield(input, 'terrainFeatures')
     terrain = input.terrainFeatures;
 end
 
-[scheduler, schedOut] = updateGaitScheduler(planner.scheduler, dt, walking);
+% Stability-gated phase advance (issue #53): quasi-static crawl may only
+% lift a leg once the body actually rests inside the support triangle of the
+% remaining three legs. The open-loop schedule otherwise fires the first
+% swing within milliseconds of the walking start — long before the
+% pre-shift has physically happened — and every later swing inherits the
+% instability. While a swing is in flight the phase always advances; the
+% gate only holds the schedule at the boundary where the next swing would
+% start with insufficient margin. The margin is measured at the measured
+% body position when available (closed-loop integration), else at the
+% reference.
+schedWalking = walking;
+startupGating = planner.stepCount == 0;
+if walking && startupGating && ~any(planner.scheduler.inSwing)
+    legPhaseNow = mod(planner.scheduler.cyclePhase + gaitPhaseOffsets(planner.scheduler), 1.0);
+    dutyNow = planner.scheduler.gait.dutyFactor;
+    periodNow = planner.scheduler.gait.cyclePeriod;
+    timeToStart = (dutyNow - legPhaseNow) * periodNow;
+    timeToStart(timeToStart < 0.0) = Inf;
+    [tNext, nextLeg] = min(timeToStart);
+    if tNext <= dt + 1e-9
+        if isfield(input, 'measuredXY') && ~isempty(input.measuredXY)
+            xyEval = input.measuredXY(:).';
+        else
+            xyEval = planner.bodyRefXY.';
+        end
+        triMask = true(4, 1);
+        triMask(nextLeg) = false;
+        marginNow = supportMarginAtPoint(xyEval, planner.contactsWorld(triMask, 1:2));
+        if marginNow < planner.stabilityMargin
+            schedWalking = false;
+        end
+    end
+end
+
+[scheduler, schedOut] = updateGaitScheduler(planner.scheduler, dt, schedWalking);
 planner.scheduler = scheduler;
 gait = schedOut.gait;
 planner.gait = gait;
@@ -46,7 +80,7 @@ for leg = 1:4
         context = buildFootholdContext(planner, leg, bodyVelWorld, cmd, ...
             rotW, terrain, schedOut);
         selection = selectTachikomaFoothold(leg, context);
-        targetWorldXY = planner.bodyRefXY.' + (rotW * selection.xy.').';
+        targetWorldXY = planner.marchXY.' + (rotW * selection.xy.').';
         planner.footholdTargets(leg, :) = [targetWorldXY, selection.height];
         planner.footholdLog(end+1, :) = [planner.time, leg, targetWorldXY, selection.height]; %#ok<AGROW>
         planner.stepCount = planner.stepCount + 1;
@@ -60,15 +94,21 @@ end
 % --- stability target -----------------------------------------------------
 % The active constraint is the support triangle of the three legs that
 % exclude the swinging leg; in all-stance it is the triangle of the leg that
-% swings next, so the body pre-shifts before liftoff (A1-5).
+% swings next, so the body pre-shifts before liftoff (A1-5). While the
+% schedule is parked (not walking) no swing is imminent, so the target uses
+% the full four-leg support polygon instead: the body then settles at the
+% maximum-margin centered stance instead of being dragged toward a
+% pre-shift triangle that never becomes active (issue #53 integration).
 swinging = find(planner.swingActive, 1);
 timeToSwing = schedOut.timeToSwingStart;
 timeToSwing(planner.swingActive) = Inf;
 [~, orderByStart] = sort(timeToSwing);
 if ~isempty(swinging)
     exclusionLeg = swinging;
-else
+elseif walking
     exclusionLeg = orderByStart(1);
+else
+    exclusionLeg = 0;
 end
 % The body must satisfy the active constraint triangle AND pre-position for
 % the next one can optionally be tightened into a shrunk intersection so the
@@ -81,7 +121,9 @@ if nextExclusion == exclusionLeg && numel(orderByStart) > 1
 end
 planner.activeConstraintLeg = exclusionLeg;
 stanceMask = true(4, 1);
-stanceMask(exclusionLeg) = false;
+if exclusionLeg > 0
+    stanceMask(exclusionLeg) = false;
+end
 supportXY = planner.contactsWorld(stanceMask, 1:2);
 polygonList = {supportXY};
 if planner.useIntersectionTargeting && nextExclusion ~= exclusionLeg
@@ -89,17 +131,14 @@ if planner.useIntersectionTargeting && nextExclusion ~= exclusionLeg
     nextMask(nextExclusion) = false;
     polygonList{end+1} = planner.contactsWorld(nextMask, 1:2);
 end
-% Minimal-shift target: anticipate where the unconstrained progression would
-% be when the constraint becomes active, then project that point into the
-% shrunk support intersection. Inside the polygons the correction is exactly
-% zero, so the body sways only as much as static stability strictly requires.
-if ~isempty(swinging)
-    timeAhead = schedOut.timeToSwingEnd(exclusionLeg);
-else
-    timeAhead = schedOut.timeToSwingStart(exclusionLeg);
-end
-anticipated = planner.bodyRefXY + bodyVelWorld * max(timeAhead, 0.0);
-[targetRow, ~] = constrainIntoSupportIntersection(anticipated.', polygonList, planner.stabilityMargin);
+% Minimal-shift target: project the current reference into the shrunk
+% support intersection. Inside the polygons the correction is exactly zero,
+% so the body sways only as much as static stability strictly requires. The
+% shrink is amplified by targetMarginScale so the servo drives the body
+% robustly past the liftoff-gate depth: a target sitting exactly on the
+% gate-margin boundary would otherwise be approached only asymptotically
+% and the gate would never open (issue #53 integration deadlock).
+[targetRow, ~] = constrainIntoSupportIntersection(planner.bodyRefXY.', polygonList, planner.stabilityMargin * planner.targetMarginScale);
 planner.stabilityTargetWorld = targetRow(:);
 
 % Quasi-static rebalancing only applies when the gait keeps at least three
@@ -111,13 +150,37 @@ quasiStatic = gait.dutyFactor >= 0.75 && nnz(planner.swingActive) <= 1;
 
 % --- body reference -------------------------------------------------------
 if quasiStatic
-    % Pure target-tracking servo: the stability target itself advances at
-    % the commanded rate on average, so adding the command velocity here
-    % would count it twice and the walked speed would overshoot the command.
-    % The velocity cap therefore has to fit the command rate plus the
-    % stability correction.
+    % Velocity feedforward plus a stability-correction servo: inside the
+    % support polygon the projection target coincides with the reference,
+    % the correction vanishes, and the reference advances at exactly the
+    % commanded speed. When the feedforward carries the reference across a
+    % boundary the projection correction pulls back, so the reference rides
+    % the polygon edge until the next foothold advance opens room again —
+    % the crawl progression rate emerges from the stepping rhythm instead of
+    % being double-counted. Lateral pre-shifts are pure correction servo.
     correction = planner.stabilityTargetWorld - planner.bodyRefXY;
-    referenceVelocity = planner.correctionGain * correction;
+    if walking
+        % Time-multiplexed propulsion (issue #53): the textbook crawl
+        % separates body translation from leg swinging in time. While a
+        % swing is in flight the body holds its position so the mass never
+        % translates across the weakened three-leg support; the feedforward
+        % velocity is instead boosted during the all-stance windows so the
+        % mean progression still matches the command. The swing windows of
+        % the staggered schedule never overlap, so the all-stance fraction
+        % is 1 - 4*(1-duty) and the boost is its reciprocal.
+        propulsionScale = 1.0;
+        if planner.propulsionMultiplex
+            if any(planner.swingActive)
+                propulsionScale = 0.0;
+            else
+                allStanceFraction = max(0.2, 1.0 - 4.0 * (1.0 - gait.dutyFactor));
+                propulsionScale = 1.0 / allStanceFraction;
+            end
+        end
+        referenceVelocity = propulsionScale * bodyVelWorld + planner.correctionGain * correction;
+    else
+        referenceVelocity = planner.correctionGain * correction;
+    end
     maxSpeed = planner.maxCommandSpeed + planner.maxCorrectionSpeed;
     correctionSpeed = norm(referenceVelocity);
     if correctionSpeed > maxSpeed
@@ -129,10 +192,38 @@ else
         referenceVelocity = [0.0; 0.0];
     end
 end
+% Anti-retreat clamp along the commanded direction: the nearest-point
+% projection pulls the reference backward whenever the active constraint
+% triangle switches to one excluding a front leg. With the schedule running
+% free (startup-only gating) the rhythm no longer depends on completing
+% those backward shifts, so the clamped correction costs nothing in
+% stability and stops the body from retracing its forward progress.
+if walking
+    forwardDir = bodyVelWorld;
+    nf = norm(forwardDir);
+    if nf > 1e-9
+        forwardDir = forwardDir / nf;
+        backwardComponent = min(dot(referenceVelocity, forwardDir), 0.0);
+        referenceVelocity = referenceVelocity - backwardComponent * forwardDir;
+    end
+end
 planner.bodyRefVelXY = referenceVelocity;
 planner.bodyRefXY = planner.bodyRefXY + referenceVelocity * dt;
 if walking
-    planner.yaw = planner.yaw + cmd(3) * dt;
+    planner.marchXY = planner.marchXY + bodyVelWorld * dt;
+end
+if walking
+    % The yaw reference multiplexes identically: the body only rotates
+    % while all four feet are planted, never across a swing in flight.
+    yawScale = 1.0;
+    if planner.propulsionMultiplex
+        if any(planner.swingActive)
+            yawScale = 0.0;
+        else
+            yawScale = 1.0 / max(0.2, 1.0 - 4.0 * (1.0 - gait.dutyFactor));
+        end
+    end
+    planner.yaw = planner.yaw + yawScale * cmd(3) * dt;
 end
 
 % --- outputs --------------------------------------------------------------
@@ -161,6 +252,16 @@ out.timeToSwingEnd = schedOut.timeToSwingEnd;
 out.timeToSwingStart = schedOut.timeToSwingStart;
 out.time = planner.time;
 out.swingDuration = (1.0 - gait.dutyFactor) * gait.cyclePeriod;
+end
+
+
+function offsets = gaitPhaseOffsets(sched)
+%GAITPHASEOFFSETS Per-leg phase offsets of the scheduler gait, in phase units.
+if isfield(sched, 'gait') && isfield(sched.gait, 'phaseOffsets')
+    offsets = sched.gait.phaseOffsets;
+else
+    offsets = zeros(4, 1);
+end
 end
 
 function context = buildFootholdContext(planner, leg, bodyVelWorld, cmd, rotW, terrain, schedOut)

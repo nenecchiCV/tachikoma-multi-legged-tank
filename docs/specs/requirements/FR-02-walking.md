@@ -83,6 +83,10 @@ GA3/GA4 の地形高さは片側振幅とする。ブロック高さは下面基
   - [stage1_walking_height_limits.csv](../../../output/validation/stage1_walking_height_limits.csv)
   - [stage1_walking_limit_analysis.md](../../../output/validation/stage1_walking_limit_analysis.md)
   - [stage1_walking_limit_analysis.mat](../../../output/validation/stage1_walking_limit_analysis.mat)
+- GA1・GA2 検証（Issue #53、評価レポートは [../../plan/19_stage3_issue53_walking_evaluation.md](../../plan/19_stage3_issue53_walking_evaluation.md)）
+  - `matlab_ws/tests/walkingClosedLoopHarnessTest.m`
+  - [stage3_ga1_final_matrix.csv](../../../output/validation/stage3_ga1_final_matrix.csv)
+  - [stage3_ga2_final_matrix.csv](../../../output/validation/stage3_ga2_final_matrix.csv)
 
 ## 7. 未確定事項
 
