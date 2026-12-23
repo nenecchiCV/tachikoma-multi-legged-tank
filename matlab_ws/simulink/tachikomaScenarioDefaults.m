@@ -38,7 +38,7 @@ values.tachikomaScenarioControllerVector = zeros(117, 1);
 if exist('tachikomaWalkingScenarioVector', 'file') == 2
     values.tachikomaWalkingScenarioVec = tachikomaWalkingScenarioVector(struct());
 else
-    values.tachikomaWalkingScenarioVec = zeros(48, 1);
+    values.tachikomaWalkingScenarioVec = zeros(52, 1);
 end
 
 names = fieldnames(values);

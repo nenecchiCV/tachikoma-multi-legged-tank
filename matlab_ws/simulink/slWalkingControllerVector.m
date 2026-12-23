@@ -11,7 +11,7 @@ function out = slWalkingControllerVector(in)
 ctrlVec = in(1:232);
 estVec = in(233:718);
 measVec = in(719:764);
-scenarioVec = in(765:812);
+scenarioVec = in(765:end);
 
 ctrl = slUnpackWalkingController(ctrlVec, scenarioVec);
 

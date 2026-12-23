@@ -8,7 +8,7 @@ function ctrl = slUnpackWalkingController(v, scenarioVector)
 
 arguments
     v (232, 1) double
-    scenarioVector (48, 1) double = tachikomaWalkingScenarioVector(struct())
+    scenarioVector (52, 1) double = tachikomaWalkingScenarioVector(struct())
 end
 
 ctrl = initWalkingControllerState(scenarioVector);

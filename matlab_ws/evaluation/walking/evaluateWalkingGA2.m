@@ -17,14 +17,23 @@ end
 vec = tachikomaWalkingScenarioVector(scenario);
 t0 = vec(4);
 duration = max(vec(8), 1.0);
+ramp = max(vec(33), 1e-3);
 profileType = round(vec(2));
 
+% The evaluation window is the HOLD phase of the command trapezoid: GA2
+% is a trial of crawling AT the nominal speed ("vx 0.10 m/s で 2.0 m"),
+% not of the acceleration ramps. The commanded scale is exactly 1.0
+% throughout the window, so the velocity reference is the nominal command
+% itself.
+tEval0 = t0 + ramp;
+tEnd = tEval0 + duration;
 ts = result.time(:).';
-sel = ts >= t0 & ts <= t0 + duration;
+sel = ts >= tEval0 & ts <= tEnd;
 if nnz(sel) < 10
     metrics = struct('pass', false, 'reason', 'insufficient data in command window');
     return;
 end
+meanScale = 1.0;
 
 rollDeg = rad2deg(result.truthRoll(:)).';
 pitchDeg = rad2deg(result.truthPitch(:)).';
@@ -55,22 +64,25 @@ metrics.attitudePass = metrics.rollSteadyMaxAbs <= 2.0 && metrics.pitchSteadyMax
 metrics.heightPass = metrics.heightMaxDev <= 0.02;
 
 % --- velocity tracking ----------------------------------------------------------
+% The reference is the mean of the commanded velocity over the same
+% window: the trapezoid ramps discount the command themselves, so a
+% perfect tracker scores zero.
 switch profileType
     case {4, 7} % forward / combined: x velocity
         meanVx = mean(vel(1, sel));
         metrics.meanVelocity = meanVx;
-        metrics.velocityError = abs(meanVx - vec(5));
+        metrics.velocityError = abs(meanVx - vec(5) * meanScale);
         metrics.velocityPass = metrics.velocityError <= 0.02;
     case 5 % lateral: y velocity
         meanVy = mean(vel(2, sel));
         metrics.meanVelocity = meanVy;
-        metrics.velocityError = abs(meanVy - vec(6));
+        metrics.velocityError = abs(meanVy - vec(6) * meanScale);
         metrics.velocityPass = metrics.velocityError <= 0.02;
     case 6 % turn: yaw rate
         yawRate = gradient(yawDeg, ts);
         metrics.meanYawRate = mean(yawRate(sel));
         wzCmdDeg = rad2deg(vec(7));
-        metrics.yawRateError = abs(abs(metrics.meanYawRate) - abs(wzCmdDeg));
+        metrics.yawRateError = abs(abs(metrics.meanYawRate) - abs(wzCmdDeg) * meanScale);
         headErr = abs(yawDeg(find(sel, 1, 'last')) - yawDeg(find(sel, 1, 'first'))) - abs(wzCmdDeg) * duration;
         metrics.headingError = abs(headErr);
         metrics.velocityPass = metrics.yawRateError <= 3.0 || metrics.headingError <= 5.0;
@@ -85,21 +97,27 @@ end
 % the gait schedule holds in stance (the swinging leg excluded): the
 % physically meaningful quasi-static stability clearance of the crawl.
 cts = result.ctrlTime(:).';
-marginSeries = zeros(size(cts));
-for k = 1:numel(cts)
-    sw = result.ctrlLog.swingActive(:, k);
-    [~, it] = min(abs(ts - cts(k)));
-    contacts = result.truthFootPosition(:, :, it);
+% The evaluation happens directly on the truth time base (the swing state
+% nearest-interpolated from the controller ticks): nearest-neighbor truth
+% sampling at the force-tick rate would quantize fast-moving touchdown foot
+% positions by millimetres — the same order as the margin tail itself.
+marginSeries = zeros(size(ts));
+swingAtTruth = zeros(4, numel(ts));
+for leg = 1:4
+    swingAtTruth(leg, :) = interp1(cts, double(result.ctrlLog.swingActive(leg, :)), ts, 'nearest', 'extrap');
+end
+for k = 1:numel(ts)
+    sw = swingAtTruth(:, k) > 0.5;
+    contacts = result.truthFootPosition(:, :, k);
     if any(sw)
         stance = contacts(~sw, 1:2);
     else
         stance = contacts(:, 1:2);
     end
-    bx = interp1(ts, result.truthPosition(1, :), cts(k), 'linear', 'extrap');
-    by = interp1(ts, result.truthPosition(2, :), cts(k), 'linear', 'extrap');
-    marginSeries(k) = localSupportMargin([bx, by], stance);
+    marginSeries(k) = localSupportMargin(result.truthPosition(1:2, k).', stance);
 end
-wsel = cts >= t0 & cts <= t0 + duration;
+ctsMargin = ts;
+wsel = ts >= tEval0 & ts <= tEnd;
 margins = marginSeries(wsel);
 metrics.marginMin = min(margins);
 metrics.marginMean = mean(margins);
@@ -107,7 +125,7 @@ metrics.marginPass = metrics.marginMin > 0.0 && metrics.marginMean >= 0.02;
 
 % --- four-wheel airborne check ---------------------------------------------------
 estT = result.estTime(:).';
-esel = estT >= t0 & estT <= t0 + duration;
+esel = estT >= tEval0 & estT <= tEnd;
 airborne = ~any(result.estContactBinary(:, :), 1);
 metrics.airborneFraction = mean(airborne(esel));
 metrics.airbornePass = ~any(airborne(esel));

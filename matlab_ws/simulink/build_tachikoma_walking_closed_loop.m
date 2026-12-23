@@ -115,9 +115,18 @@ add_block('simulink/Sinks/Out1',[modelName '/sens'],'Position',[820 170 850 190]
 add_block('simulink/Sinks/Out1',[modelName '/z'],'OutDataTypeStr','Bus: TachikomaTruthBus','UseBusObject','on','BusObject','TachikomaTruthBus','Position',[820 230 850 250]);
 add_block('simulink/Sinks/Out1',[modelName '/est_state'],'Position',[450 300 480 320]);
 add_block('simulink/Sinks/Out1',[modelName '/ctrl_out'],'Position',[520 470 550 490]);
+% The plant outputs run at the solver microstep rate (order 100 kHz on
+% contact-heavy phases), which serializes to gigabytes per run and
+% exhausts parsim worker memory. Evaluation needs only a fraction of that:
+% both evaluation-only outputs are rate-transitioned to 200 Hz here.
+logDt = 0.005;
+add_block('simulink/Signal Attributes/Rate Transition',[modelName '/sens log rate'],'OutPortSampleTime',num2str(logDt),'Position',[760 165 795 195]);
+add_block('simulink/Signal Attributes/Rate Transition',[modelName '/z log rate'],'OutPortSampleTime',num2str(logDt),'Position',[760 225 795 255]);
 add_line(modelName,'multibody measurement conversion/1','measurement/1','autorouting','on');
-add_line(modelName,'3d multibody plant/1','sens/1','autorouting','on');
-add_line(modelName,'3d multibody plant/2','z/1','autorouting','on');
+add_line(modelName,'3d multibody plant/1','sens log rate/1','autorouting','on');
+add_line(modelName,'3d multibody plant/2','z log rate/1','autorouting','on');
+add_line(modelName,'sens log rate/1','sens/1','autorouting','on');
+add_line(modelName,'z log rate/1','z/1','autorouting','on');
 add_line(modelName,'Walking Estimator/1','est_state/1','autorouting','on');
 add_line(modelName,'Walking Controller/1','ctrl_out/1','autorouting','on');
 ann=Simulink.Annotation(modelName,['Truth z is evaluation-only. The walking estimator and the walking ' ...

@@ -35,6 +35,7 @@
 | [16_walking_driving_mode_plan.md](16_walking_driving_mode_plan.md) | 歩行モード・走行モード実現計画（Epic #35）。Epic #22 完了時点のレビュー所見を反映。指定姿勢での crawl/trot 歩行、脚で車両特性を変える走行、跳躍の汎用化。タスクごとのモデルベース/RL 比較と採用理由 |
 | [17_stage6_scenario_verification.md](17_stage6_scenario_verification.md) | Stage 6 3D シナリオ検証レポート。走行マトリクス（平地 2 m/s・10° 登坂・4WD/後2WD 比較）・非対称/外乱の成否境界・パラメータ掃引・車輪駆動系再仕様・後続 Epic への引き継ぎ |
 | [18_stage6_issue48_jump_robustness.md](18_stage6_issue48_jump_robustness.md) | Issue #48 跳躍頑健化の作業記録。質量/摩擦のオンライン推定・適応補償の実装と局所評価、摩擦 ×0.5 の機構切り分け、boostAzMax 適応の成功寸前結果と残課題 |
+| [19_stage3_issue53_walking_evaluation.md](19_stage3_issue53_walking_evaluation.md) | Issue #53 歩行統合 GA1・GA2 評価レポート。歩行統合スタック（プランナ・力配分 QP・車輪ロック）の構築、GA1 合格 15/15、GA2 検証マトリクスと構造的残課題（スイング着地不足・横移動停滞・車輪転がり）の分析 |
 
 ## 調査結論サマリ
 

@@ -1,6 +1,6 @@
 function vec = tachikomaWalkingScenarioVector(scenario)
 %TACHIKOMAWALKINGSCENARIOVECTOR Pack walking closed-loop scenario parameters.
-%   The walking MIL harness receives one fixed-layout vector (48 elements)
+%   The walking MIL harness receives one fixed-layout vector (52 elements)
 %   through a Simulink constant so parsim workers stay independent of base
 %   workspace state. SCENARIO is a struct with optional fields; missing
 %   values use the production defaults of issue #53. Profile types:
@@ -8,7 +8,7 @@ function vec = tachikomaWalkingScenarioVector(scenario)
 %     4 GA2 forward, 5 GA2 lateral, 6 GA2 turn in place, 7 GA2 combined,
 %     8 custom (uses the raw vx/vy/wz/duration fields as-is).
 
-vec = zeros(48, 1);
+vec = zeros(52, 1);
 
 profileType = scenarioValue(scenario, 'walkingProfile', 0.0);
 if isstring(profileType) || ischar(profileType)
@@ -42,18 +42,18 @@ vec(12) = scenarioValue(scenario, 'poseStepDwell', 2.5);
 vec(13) = scenarioValue(scenario, 'gaitStepHeight', 0.0);
 vec(14) = scenarioValue(scenario, 'bodyHeightRef', 0.34);
 vec(15) = scenarioValue(scenario, 'dutyFactor', 0.0);
-vec(16) = scenarioValue(scenario, 'cyclePeriod', 0.0);
-vec(17) = scenarioValue(scenario, 'plannerCorrectionGain', 0.0);
-vec(18) = scenarioValue(scenario, 'stabilityMargin', 0.0);
+vec(16) = scenarioValue(scenario, 'cyclePeriod', 1.5);
+vec(17) = scenarioValue(scenario, 'plannerCorrectionGain', 6.0);
+vec(18) = scenarioValue(scenario, 'stabilityMargin', 0.01);
 vec(19) = scenarioValue(scenario, 'positionKpScale', 1.0);
-vec(20) = scenarioValue(scenario, 'positionKdScale', 1.0);
+vec(20) = scenarioValue(scenario, 'positionKdScale', 3.5);
 vec(21) = scenarioValue(scenario, 'attitudeKpScale', 1.0);
 vec(22) = scenarioValue(scenario, 'attitudeKdScale', 1.0);
-vec(23) = scenarioValue(scenario, 'swingKpJointScale', 1.0);
+vec(23) = scenarioValue(scenario, 'swingKpJointScale', 1.5);
 vec(24) = scenarioValue(scenario, 'stanceKdJointScale', 1.0);
-vec(25) = scenarioValue(scenario, 'wheelLockKp', 2.0);
+vec(25) = scenarioValue(scenario, 'wheelLockKp', 8.0);
 vec(26) = scenarioValue(scenario, 'wheelLockKd', 0.05);
-vec(27) = scenarioValue(scenario, 'wheelLockKi', 6.0);
+vec(27) = scenarioValue(scenario, 'wheelLockKi', 24.0);
 vec(28) = scenarioValue(scenario, 'wheelPrelockSpeedKp', 0.30);
 vec(29) = double(scenarioValue(scenario, 'useMeasuredContacts', 1.0));
 vec(30) = scenarioValue(scenario, 'plannerRateHz', 100.0);
@@ -68,13 +68,17 @@ vec(38) = scenarioValue(scenario, 'swingKdJointScale', 1.0);
 vec(39) = scenarioValue(scenario, 'lateContactDescentRate', 0.0);
 vec(40) = scenarioValue(scenario, 'stepHeightClearance', 0.0);
 vec(41) = scenarioValue(scenario, 'initialYawDeg', 0.0);
-vec(42) = scenarioValue(scenario, 'attitudeKiScale', 1.0);
-vec(43) = scenarioValue(scenario, 'wheelLockIntegralLimit', 0.12);
+vec(42) = scenarioValue(scenario, 'attitudeKiScale', 5.0);
+vec(43) = scenarioValue(scenario, 'wheelLockIntegralLimit', 1.0);
 vec(44) = scenarioValue(scenario, 'nominalNormalForceScale', 1.0);
 vec(45) = scenarioValue(scenario, 'yawKpScale', 1.0);
-vec(46) = scenarioValue(scenario, 'pitchShiftCoupling', 0.0);
+vec(46) = scenarioValue(scenario, 'pitchShiftCoupling', 0.3);
 vec(47) = scenarioValue(scenario, 'contactFusionLoadWeightScale', 1.0);
 vec(48) = scenarioValue(scenario, 'horizontalPositionKpScale', 1.0);
+vec(49) = scenarioValue(scenario, 'targetMarginScale', 0.0);
+vec(50) = scenarioValue(scenario, 'swingSpeedReserve', 0.0);
+vec(51) = scenarioValue(scenario, 'yawRateFeedbackGainScale', 0.0);
+vec(52) = scenarioValue(scenario, 'velocityFeedbackGainScale', 0.0);
 end
 
 function value = scenarioValue(scenario, name, defaultValue)

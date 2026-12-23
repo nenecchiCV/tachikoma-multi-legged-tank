@@ -15,7 +15,7 @@ function ctrl = initWalkingControllerState(scenarioVector, skeleton)
 %   workspace state inside parsim workers.
 
 arguments
-    scenarioVector (48, 1) double = tachikomaWalkingScenarioVector(struct())
+    scenarioVector (52, 1) double = tachikomaWalkingScenarioVector(struct())
     skeleton struct = tachikomaSkeletonParams()
 end
 
@@ -51,6 +51,13 @@ else
     gait = tachikomaGaitParams('crawl', overrides);
 end
 
+if vec(51) > 0.0
+    gait.yawRateFeedbackGain = gait.yawRateFeedbackGain * vec(51);
+end
+if vec(52) > 0.0
+    gait.velocityFeedbackGain = gait.velocityFeedbackGain * vec(52);
+end
+
 plannerPairs = {'gait', gait, 'skeleton', skeleton, ...
     'bodyHeight', vec(14), 'initialYaw', deg2rad(vec(41))};
 if vec(17) > 0.0
@@ -61,6 +68,9 @@ if vec(18) > 0.0
 end
 if vec(35) > 0.0
     plannerPairs = [plannerPairs, {'maxCorrectionSpeed', vec(35)}];
+end
+if vec(49) > 0.0
+    plannerPairs = [plannerPairs, {'targetMarginScale', vec(49)}];
 end
 ctrl.planner = initWalkingPlanner(plannerPairs{:});
 
