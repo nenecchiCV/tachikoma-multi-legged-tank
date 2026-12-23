@@ -37,3 +37,4 @@ rl_ws/assets/usd/
 /outputs/
 # validation metric caches (CSV/MD/JSON evidence is committed)
 output/validation/*.mat
+output/*.mat

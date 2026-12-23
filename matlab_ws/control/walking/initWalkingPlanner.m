@@ -24,6 +24,7 @@ arguments
     options.initialYaw (1, 1) double = 0.0
     options.useIntersectionTargeting (1, 1) logical = false
     options.targetMarginScale (1, 1) double = 1.6
+    options.propulsionMultiplex (1, 1) logical = false
 end
 
 skeleton = options.skeleton;
@@ -69,4 +70,5 @@ planner.footholdLog = zeros(0, 5);
 planner.stepCount = 0;
 planner.useIntersectionTargeting = options.useIntersectionTargeting;
 planner.targetMarginScale = options.targetMarginScale;
+planner.propulsionMultiplex = options.propulsionMultiplex;
 end

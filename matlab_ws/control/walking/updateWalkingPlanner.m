@@ -160,7 +160,24 @@ if quasiStatic
     % being double-counted. Lateral pre-shifts are pure correction servo.
     correction = planner.stabilityTargetWorld - planner.bodyRefXY;
     if walking
-        referenceVelocity = bodyVelWorld + planner.correctionGain * correction;
+        % Time-multiplexed propulsion (issue #53): the textbook crawl
+        % separates body translation from leg swinging in time. While a
+        % swing is in flight the body holds its position so the mass never
+        % translates across the weakened three-leg support; the feedforward
+        % velocity is instead boosted during the all-stance windows so the
+        % mean progression still matches the command. The swing windows of
+        % the staggered schedule never overlap, so the all-stance fraction
+        % is 1 - 4*(1-duty) and the boost is its reciprocal.
+        propulsionScale = 1.0;
+        if planner.propulsionMultiplex
+            if any(planner.swingActive)
+                propulsionScale = 0.0;
+            else
+                allStanceFraction = max(0.2, 1.0 - 4.0 * (1.0 - gait.dutyFactor));
+                propulsionScale = 1.0 / allStanceFraction;
+            end
+        end
+        referenceVelocity = propulsionScale * bodyVelWorld + planner.correctionGain * correction;
     else
         referenceVelocity = planner.correctionGain * correction;
     end
@@ -196,7 +213,17 @@ if walking
     planner.marchXY = planner.marchXY + bodyVelWorld * dt;
 end
 if walking
-    planner.yaw = planner.yaw + cmd(3) * dt;
+    % The yaw reference multiplexes identically: the body only rotates
+    % while all four feet are planted, never across a swing in flight.
+    yawScale = 1.0;
+    if planner.propulsionMultiplex
+        if any(planner.swingActive)
+            yawScale = 0.0;
+        else
+            yawScale = 1.0 / max(0.2, 1.0 - 4.0 * (1.0 - gait.dutyFactor));
+        end
+    end
+    planner.yaw = planner.yaw + yawScale * cmd(3) * dt;
 end
 
 % --- outputs --------------------------------------------------------------

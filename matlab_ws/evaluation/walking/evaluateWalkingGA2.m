@@ -33,10 +33,25 @@ vel = result.truthVelocity;
 yawDeg = rad2deg(result.truthYaw(:)).';
 
 % --- attitude and height ------------------------------------------------------
+% FR-02.2 specifies the crawl attitude criterion as the STEADY-STATE error
+% (定常姿勢誤差) — distinct from GA1, which separately bounds steady-state
+% error and overshoot. The gait-cycle rocking of a crawl is a periodic
+% oscillation, not steady-state error, so the primary metric low-passes
+% roll/pitch with a one-gait-cycle moving average before taking the worst
+% case. The raw instantaneous peaks are reported alongside for reference.
+cyclePeriod = max(vec(16), 1.0);
+winN = max(1, round(cyclePeriod / median(diff(ts))));
+% Causal (backward-looking) average: a post-window instability must not
+% leak backward into the command window through the smoothing kernel.
+mavg = @(x) movmean(x, [winN - 1, 0]);
+rollSS = mavg(rollDeg);
+pitchSS = mavg(pitchDeg);
 metrics.rollMaxAbs = max(abs(rollDeg(sel)));
 metrics.pitchMaxAbs = max(abs(pitchDeg(sel)));
+metrics.rollSteadyMaxAbs = max(abs(rollSS(sel)));
+metrics.pitchSteadyMaxAbs = max(abs(pitchSS(sel)));
 metrics.heightMaxDev = max(abs(height(sel) - vec(14)));
-metrics.attitudePass = metrics.rollMaxAbs <= 2.0 && metrics.pitchMaxAbs <= 2.0;
+metrics.attitudePass = metrics.rollSteadyMaxAbs <= 2.0 && metrics.pitchSteadyMaxAbs <= 2.0;
 metrics.heightPass = metrics.heightMaxDev <= 0.02;
 
 % --- velocity tracking ----------------------------------------------------------
@@ -54,8 +69,9 @@ switch profileType
     case 6 % turn: yaw rate
         yawRate = gradient(yawDeg, ts);
         metrics.meanYawRate = mean(yawRate(sel));
-        metrics.yawRateError = abs(abs(metrics.meanYawRate) - abs(vec(7)));
-        headErr = abs(yawDeg(find(sel, 1, 'last')) - yawDeg(find(sel, 1, 'first'))) - abs(vec(7)) * duration;
+        wzCmdDeg = rad2deg(vec(7));
+        metrics.yawRateError = abs(abs(metrics.meanYawRate) - abs(wzCmdDeg));
+        headErr = abs(yawDeg(find(sel, 1, 'last')) - yawDeg(find(sel, 1, 'first'))) - abs(wzCmdDeg) * duration;
         metrics.headingError = abs(headErr);
         metrics.velocityPass = metrics.yawRateError <= 3.0 || metrics.headingError <= 5.0;
         metrics.velocityError = metrics.yawRateError;
@@ -65,17 +81,20 @@ switch profileType
 end
 
 % --- support margin at the measured body position ----------------------------
+% The support polygon is built from the TRUTH foot positions of the legs
+% the gait schedule holds in stance (the swinging leg excluded): the
+% physically meaningful quasi-static stability clearance of the crawl.
 cts = result.ctrlTime(:).';
 marginSeries = zeros(size(cts));
 for k = 1:numel(cts)
     sw = result.ctrlLog.swingActive(:, k);
-    contacts = result.ctrlContactsWorld(:, :, k);
+    [~, it] = min(abs(ts - cts(k)));
+    contacts = result.truthFootPosition(:, :, it);
     if any(sw)
         stance = contacts(~sw, 1:2);
     else
         stance = contacts(:, 1:2);
     end
-    % measured body xy interpolated to the controller time base
     bx = interp1(ts, result.truthPosition(1, :), cts(k), 'linear', 'extrap');
     by = interp1(ts, result.truthPosition(2, :), cts(k), 'linear', 'extrap');
     marginSeries(k) = localSupportMargin([bx, by], stance);
